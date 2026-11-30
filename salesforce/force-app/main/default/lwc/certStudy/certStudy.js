@@ -9,6 +9,7 @@ import getFocusableCerts from '@salesforce/apex/CertStudyController.getFocusable
 import addPastExam from '@salesforce/apex/CertStudyController.addPastExam';
 import deleteExam from '@salesforce/apex/CertStudyController.deleteExam';
 import getExamHistory from '@salesforce/apex/CertStudyController.getExamHistory';
+import getScoreTrend from '@salesforce/apex/CertStudyController.getScoreTrend';
 import getReminderSettings from '@salesforce/apex/CertStudyController.getReminderSettings';
 import saveReminderSettings from '@salesforce/apex/CertStudyController.saveReminderSettings';
 import sendTestReminder from '@salesforce/apex/CertStudyController.sendTestReminder';
@@ -42,8 +43,8 @@ const POLL_MS = 4000;
 const MAX_POLLS = 90; // ~6 minutes
 
 // Shown in the banner/footer. Bump APP_VERSION and APP_RELEASED on each release.
-const APP_VERSION = 'v0.14.3';
-const APP_RELEASED = 'Nov 16, 2026'; // set the exact date when v0.14.0 is published
+const APP_VERSION = 'v0.15.0';
+const APP_RELEASED = 'Nov 30, 2026'; // set the exact date when v0.14.0 is published
 const OWNER_NAME = 'Daniel Halle';
 const OWNER_EMAIL = 'daniel.halle@salesforce.com';
 
@@ -274,6 +275,35 @@ export default class CertStudy extends LightningElement {
     handleFocus(event) {
         this.focusWeak = event.target.checked;
         this.focusTouched = true;
+    }
+
+    // Collapsible groups on the picker, to keep the first screen short.
+    showFilters = false;
+    showPracticeOptions = false;
+
+    toggleFilters() { this.showFilters = !this.showFilters; }
+    togglePracticeOptions() { this.showPracticeOptions = !this.showPracticeOptions; }
+
+    get filtersIcon() { return this.showFilters ? 'utility:chevrondown' : 'utility:chevronright'; }
+    get practiceOptionsIcon() { return this.showPracticeOptions ? 'utility:chevrondown' : 'utility:chevronright'; }
+    get activeFilterCount() {
+        let n = 0;
+        if (this.areaFilter !== ALL) n++;
+        if (this.typeFilter !== ALL) n++;
+        if (!this.hideRetiring) n++;
+        if (!this.hideEarned) n++;
+        return n;
+    }
+    get filtersLabel() {
+        const n = this.activeFilterCount;
+        return n ? `Filters (${n} changed)` : 'Filters';
+    }
+    get practiceOptionsLabel() { return 'Practice options'; }
+    get practiceOptionsSummary() {
+        const parts = [];
+        parts.push(Number(this.minDifficulty) > 1 ? `difficulty ${this.minDifficulty} or harder` : 'any difficulty');
+        if (this.focusChecked) parts.push('focusing on weaker sections');
+        return parts.join(', ');
     }
 
     get isPracticeMode() { return !this.isTestMode; }
@@ -617,7 +647,39 @@ export default class CertStudy extends LightningElement {
     showCompleted = false;
     examHistory = [];
 
+    // Score trends: how each section moved across attempts at the same exam.
+    trend;
+
+    get trendRows() {
+        if (!this.trend) return [];
+        return this.trend.sections.map((s) => ({
+            ...s,
+            cells: s.cells.map((c) => ({ ...c, cls: c.belowPass ? 'slds-text-color_error' : '' })),
+            changeCls: s.direction === 'up' ? 'slds-text-color_success' : s.direction === 'down' ? 'slds-text-color_error' : ''
+        }));
+    }
+    get trendPassNote() {
+        if (!this.trend) return '';
+        const est = this.trend.passingEstimated ? ' (estimated)' : '';
+        return `Pass mark ${this.trend.passingScore}%${est}. Scores below it are in red.`;
+    }
+
+    async showTrend(event) {
+        this.goalError = undefined;
+        try {
+            this.trend = await getScoreTrend({ certCode: event.target.dataset.code });
+        } catch (e) {
+            this.goalError = this.messageOf(e);
+        }
+    }
+
+    closeTrend() { this.trend = undefined; }
+
     get completedRows() {
+        const scoredPerCert = {};
+        this.examHistory.forEach((x) => {
+            if (x.hasScores) scoredPerCert[x.certCode] = (scoredPerCert[x.certCode] || 0) + 1;
+        });
         return this.examHistory.map((x) => {
             const parts = [x.status];
             if (x.outcomeLabel) parts.push(`recorded ${x.outcomeLabel}`);
@@ -626,6 +688,7 @@ export default class CertStudy extends LightningElement {
                 ...x,
                 summary: parts.join(' · '),
                 scoresLabel: x.hasScores ? 'View or update scores' : 'Add scores',
+                canCompare: (scoredPerCert[x.certCode] || 0) >= 2,
                 confirming: x.id === this.confirmDeleteId,
                 notConfirming: x.id !== this.confirmDeleteId
             };

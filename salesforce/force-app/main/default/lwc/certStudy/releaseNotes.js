@@ -7,13 +7,20 @@ export const UPCOMING = [
     'More licensing and formula questions: edition and plan comparison scenarios (which plan solves which problem) and formula and filter logic, for the certifications where they show up on the exam.',
     'Study reminders in Slack (email reminders are available now).',
     'Practice in Slack: run a practice session for one certification right inside Slack.',
-    'Score trends across attempts: if you take an exam more than once, see how each section changed from one attempt to the next.',
     'A personal stats dashboard: your scores over time, by certification and section, and how close you are to passing.',
     'Non-Salesforce certifications, starting with AI certifications that are useful at work.',
     'Logging in with Salesforce single sign-on, instead of waiting for an email code.'
 ];
 
 export const RELEASES = [
+    {
+        version: 'v0.15.0',
+        date: 'Nov 30, 2026',
+        items: [
+            'A tidier home page: choose how to study first, then pick certifications. Practice options (minimum difficulty and weaker-section focus) and filters now fold away, with a one-line summary of what is on. Quick buttons for upcoming exams, your last session, and My exams and reminders sit together above the list.',
+            'Compare attempts: if you took an exam more than once and saved your section scores each time, My exams (with Show completed exams ticked) now has a Compare attempts button. It shows every section side by side across attempts, with the latest change in points and scores below the pass mark in red.'
+        ]
+    },
     {
         version: 'v0.14.3',
         date: 'Nov 16, 2026',

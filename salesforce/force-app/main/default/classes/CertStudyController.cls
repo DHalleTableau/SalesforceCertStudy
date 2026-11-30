@@ -384,6 +384,82 @@ public with sharing class CertStudyController {
         }
     }
 
+    public class TrendAttemptView {
+        @AuraEnabled public String id;
+        @AuraEnabled public String label;
+        @AuraEnabled public String status;
+    }
+
+    public class TrendCellView {
+        @AuraEnabled public String key;
+        @AuraEnabled public String text;
+        @AuraEnabled public Boolean belowPass;
+    }
+
+    public class TrendSectionView {
+        @AuraEnabled public String name;
+        @AuraEnabled public List<TrendCellView> cells = new List<TrendCellView>();
+        @AuraEnabled public String changeText;
+        @AuraEnabled public String direction; // up, down, same or none
+    }
+
+    public class TrendView {
+        @AuraEnabled public String certName;
+        @AuraEnabled public Integer passingScore;
+        @AuraEnabled public Boolean passingEstimated;
+        @AuraEnabled public List<TrendAttemptView> attempts = new List<TrendAttemptView>();
+        @AuraEnabled public List<TrendSectionView> sections = new List<TrendSectionView>();
+    }
+
+    /** How each section moved across the learner's saved attempts at one exam (oldest first). */
+    @AuraEnabled
+    public static TrendView getScoreTrend(String certCode) {
+        try {
+            CertStudyService.Trend t = CertStudyService.scoreTrend(UserInfo.getUserId(), certCode);
+            TrendView v = new TrendView();
+            v.certName = t.certName;
+            v.passingScore = t.passingScore;
+            v.passingEstimated = t.passingEstimated;
+            Integer n = 0;
+            for (CertStudyService.TrendAttempt a : t.attempts) {
+                n++;
+                TrendAttemptView av = new TrendAttemptView();
+                av.id = String.valueOf(a.id);
+                av.label = 'Attempt ' + n + (a.takenOn == null ? '' : ' (' + dateLabel(a.takenOn) + ')');
+                av.status = a.status;
+                v.attempts.add(av);
+            }
+            for (CertStudyService.TrendSection s : t.sections) {
+                TrendSectionView sv = new TrendSectionView();
+                sv.name = s.name;
+                for (Integer i = 0; i < s.pcts.size(); i++) {
+                    TrendCellView c = new TrendCellView();
+                    c.key = s.name + '-' + i;
+                    c.text = s.pcts[i] == null ? '-' : s.pcts[i].setScale(0, RoundingMode.HALF_UP) + '%';
+                    c.belowPass = s.pcts[i] != null && s.pcts[i] < t.passingScore;
+                    sv.cells.add(c);
+                }
+                if (s.change == null) {
+                    sv.direction = 'none';
+                    sv.changeText = '';
+                } else if (s.change > 0) {
+                    sv.direction = 'up';
+                    sv.changeText = '+' + s.change.setScale(0, RoundingMode.HALF_UP) + ' points';
+                } else if (s.change < 0) {
+                    sv.direction = 'down';
+                    sv.changeText = s.change.setScale(0, RoundingMode.HALF_UP) + ' points';
+                } else {
+                    sv.direction = 'same';
+                    sv.changeText = 'no change';
+                }
+                v.sections.add(sv);
+            }
+            return v;
+        } catch (Exception e) {
+            throw wrap(e);
+        }
+    }
+
     public class ReminderView {
         @AuraEnabled public Boolean emailEnabled;
         @AuraEnabled public Boolean slackEnabled;

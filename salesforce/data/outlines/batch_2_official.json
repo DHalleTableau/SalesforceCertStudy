@@ -1,0 +1,524 @@
+[
+ {
+  "cert": "Salesforce Accredited Agentforce Communications Professional",
+  "sections": [
+   {
+    "name": "Discovery",
+    "weight_pct": 24
+   },
+   {
+    "name": "Planning and Design",
+    "weight_pct": 60
+   },
+   {
+    "name": "Delivery",
+    "weight_pct": 16
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298788&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Guide says questions align to Summer '24 release; plus up to 5 unscored questions.",
+  "exam": {
+   "questions": 55,
+   "minutes": 90,
+   "passing_pct": 56
+  }
+ },
+ {
+  "cert": "Salesforce Accredited Agentforce Manufacturing Professional",
+  "sections": [],
+  "source_url": "https://trailhead.salesforce.com/credentials/accreditedprofessionaloverview",
+  "confidence": "not-found",
+  "notes": "Credential is listed on Trailhead accredited-professional overview (AP-213) but no official exam guide with section weights was found: web searches only returned third-party sites; trailheadacademy.salesforce.com AP-213 page returned no content (JS-rendered). Third-party sources mention 4 domains (Discovery, Design, Configure and Build, Validate and Deploy) but were not verified and are NOT recorded."
+ },
+ {
+  "cert": "Salesforce Certified Agentforce Life Sciences Consultant",
+  "sections": [
+   {
+    "name": "Foundations and Administration",
+    "weight_pct": 36
+   },
+   {
+    "name": "Engagement Planning",
+    "weight_pct": 21
+   },
+   {
+    "name": "Engagement Execution",
+    "weight_pct": 28
+   },
+   {
+    "name": "Sampling Inventory Management",
+    "weight_pct": 15
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005305357&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Aligned to Spring '26 release; 60 Qs plus up to 5 unscored.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 62
+  }
+ },
+ {
+  "cert": "Salesforce Certified Agentforce Service Consultant",
+  "sections": [
+   {
+    "name": "Industry Knowledge",
+    "weight_pct": 12
+   },
+   {
+    "name": "Implementation Strategies",
+    "weight_pct": 12
+   },
+   {
+    "name": "Agentforce Service Solution Design",
+    "weight_pct": 15
+   },
+   {
+    "name": "Knowledge Management",
+    "weight_pct": 12
+   },
+   {
+    "name": "Intake and Interaction Channels",
+    "weight_pct": 13
+   },
+   {
+    "name": "Case Management",
+    "weight_pct": 13
+   },
+   {
+    "name": "Contact Center Analytics",
+    "weight_pct": 13
+   },
+   {
+    "name": "Integrations",
+    "weight_pct": 10
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298989&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Aligned to Summer '25 release; 60 Qs plus up to 5 unscored. Passing score listed as 78% (English and Japanese).",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 78
+  }
+ },
+ {
+  "cert": "Salesforce Certified B2C Solution Architect",
+  "sections": [
+   {
+    "name": "Discovery and Customer Success",
+    "weight_pct": 27
+   },
+   {
+    "name": "Functional Capabilities and Business Value",
+    "weight_pct": 7
+   },
+   {
+    "name": "Architecture Design",
+    "weight_pct": 18
+   },
+   {
+    "name": "Data Models and Management",
+    "weight_pct": 25
+   },
+   {
+    "name": "Integration",
+    "weight_pct": 23
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298942&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Guide says questions align to Winter '23 release (stale); 60 Qs plus up to 5 unscored.",
+  "exam": {
+   "questions": 60,
+   "minutes": 120,
+   "passing_pct": 63
+  }
+ },
+ {
+  "cert": "Salesforce Certified Experience Cloud Consultant",
+  "sections": [
+   {
+    "name": "Experience Cloud Basics",
+    "weight_pct": 8
+   },
+   {
+    "name": "Sharing, Visibility, and Licensing",
+    "weight_pct": 17
+   },
+   {
+    "name": "Branding, Personalization, and Content",
+    "weight_pct": 15
+   },
+   {
+    "name": "Templates and Themes",
+    "weight_pct": 10
+   },
+   {
+    "name": "User Creation and Authentication",
+    "weight_pct": 13
+   },
+   {
+    "name": "Adoption and Analytics",
+    "weight_pct": 5
+   },
+   {
+    "name": "Administration, Setup, and Configuration",
+    "weight_pct": 25
+   },
+   {
+    "name": "Customization Considerations and Limitations",
+    "weight_pct": 7
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298944&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Guide says questions align to Winter '23 release (stale).",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 62
+  }
+ },
+ {
+  "cert": "Salesforce Certified Marketing Cloud Engagement Administrator",
+  "sections": [
+   {
+    "name": "Digital Marketing Proficiency",
+    "weight_pct": 13
+   },
+   {
+    "name": "Subscriber Data Management",
+    "weight_pct": 18
+   },
+   {
+    "name": "Setup",
+    "weight_pct": 38
+   },
+   {
+    "name": "Channel Management",
+    "weight_pct": 16
+   },
+   {
+    "name": "Maintenance",
+    "weight_pct": 15
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298952&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Fetched page aligns to Winter '25. A web search snippet said the exam is refreshed Dec 15, 2026 (Winter '27) with an updated guide, but the fetched page text did not show that banner and I could not locate the updated guide URL, so these weights are the pre-refresh outline and may change after 2026-12-15.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 67
+  }
+ },
+ {
+  "cert": "Salesforce Certified Marketing Cloud Engagement Specialist",
+  "sections": [
+   {
+    "name": "Email Marketing Best Practices",
+    "weight_pct": 10
+   },
+   {
+    "name": "Content Creation and Delivery",
+    "weight_pct": 24
+   },
+   {
+    "name": "Marketing Automation",
+    "weight_pct": 26
+   },
+   {
+    "name": "Subscriber and Data Management",
+    "weight_pct": 26
+   },
+   {
+    "name": "Insights and Analytics",
+    "weight_pct": 14
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298950&type=1&language=en_US",
+  "confidence": "official-page",
+  "notes": "Sum 100. This is the CURRENT guide (Summer '23 alignment) valid until 2026-12-15. Salesforce has published a REFRESHED guide effective 2026-12-15 (Winter '27) at https://help.salesforce.com/s/articleView?id=005466761&language=en_US&type=1 with different sections: Administration & Compliance 15, Content Creation & Delivery 22, Contact & Data Management 20, Marketing Automation 23, Insights & Analytics 15, MCE+ 5 (sum 100); 60 Qs, 105 min, passing 72%.",
+  "exam": {
+   "questions": 60,
+   "minutes": 90,
+   "passing_pct": 67
+  }
+ },
+ {
+  "cert": "Salesforce Certified MuleSoft Integration Foundations",
+  "sections": [
+   {
+    "name": "Identify the roles, responsibilities, and lifecycle of an integration project",
+    "weight_pct": 17
+   },
+   {
+    "name": "Recognize and interpret essential integration concepts and terminology",
+    "weight_pct": 20
+   },
+   {
+    "name": "Recognize common integration problems, use cases, and technical solutions",
+    "weight_pct": 17
+   },
+   {
+    "name": "Explain the common technical complexities and patterns in integration development",
+    "weight_pct": 18
+   },
+   {
+    "name": "Describe the components and benefits of Anypoint Platform for system integration",
+    "weight_pct": 18
+   },
+   {
+    "name": "Describe the components and benefits of Anypoint Platform for API management",
+    "weight_pct": 10
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298961&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Fetched via trailhead.salesforce.com/help?article=Salesforce-Certified-MuleSoft-Integrations-Foundations-Exam-Guide which redirected to the help.salesforce.com article. Aligned to Spring '24.",
+  "exam": {
+   "questions": 40,
+   "minutes": 70,
+   "passing_pct": 70
+  }
+ },
+ {
+  "cert": "Salesforce Certified Omnistudio Developer",
+  "sections": [
+   {
+    "name": "Omnistudio Fundamentals",
+    "weight_pct": 18
+   },
+   {
+    "name": "Flexcards",
+    "weight_pct": 15
+   },
+   {
+    "name": "Omniscripts",
+    "weight_pct": 20
+   },
+   {
+    "name": "Integration Procedures",
+    "weight_pct": 15
+   },
+   {
+    "name": "Data Mappers",
+    "weight_pct": 17
+   },
+   {
+    "name": "Troubleshooting and Debugging",
+    "weight_pct": 15
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298971&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Aligned to Spring '26 release.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 72
+  }
+ },
+ {
+  "cert": "Salesforce Certified Platform Data Architect",
+  "sections": [
+   {
+    "name": "Data Modeling/Database Design",
+    "weight_pct": 25
+   },
+   {
+    "name": "Master Data Management",
+    "weight_pct": 5
+   },
+   {
+    "name": "Salesforce Data Management",
+    "weight_pct": 25
+   },
+   {
+    "name": "Data Governance",
+    "weight_pct": 10
+   },
+   {
+    "name": "Large Data Volume Considerations",
+    "weight_pct": 20
+   },
+   {
+    "name": "Data Migration",
+    "weight_pct": 15
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298972&type=1&language=en_US",
+  "confidence": "official-page",
+  "notes": "Sum 100. Guide says questions align to Spring '23 release (stale).",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 58
+  }
+ },
+ {
+  "cert": "Salesforce Certified Platform Foundations",
+  "sections": [
+   {
+    "name": "Salesforce Ecosystem",
+    "weight_pct": 32
+   },
+   {
+    "name": "Navigation",
+    "weight_pct": 28
+   },
+   {
+    "name": "Data Model",
+    "weight_pct": 25
+   },
+   {
+    "name": "Reports & Dashboards",
+    "weight_pct": 15
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298979&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Aligned to Winter '25 release; 40 Qs plus up to 5 unscored.",
+  "exam": {
+   "questions": 40,
+   "minutes": 70,
+   "passing_pct": 62
+  }
+ },
+ {
+  "cert": "Salesforce Certified Platform Strategy Designer",
+  "sections": [
+   {
+    "name": "Value Design",
+    "weight_pct": 32
+   },
+   {
+    "name": "Tools and Artifacts",
+    "weight_pct": 23
+   },
+   {
+    "name": "Intangible Deliverables",
+    "weight_pct": 26
+   },
+   {
+    "name": "Leveraging Adjacent Roles/Skills",
+    "weight_pct": 19
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298981&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Guide says questions align to Spring '23 release (stale).",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 70
+  }
+ },
+ {
+  "cert": "Salesforce Certified Slack Consultant",
+  "sections": [
+   {
+    "name": "Delivery and Migration",
+    "weight_pct": 17
+   },
+   {
+    "name": "Discovery",
+    "weight_pct": 10
+   },
+   {
+    "name": "Grid Design",
+    "weight_pct": 15
+   },
+   {
+    "name": "Policies and Settings",
+    "weight_pct": 22
+   },
+   {
+    "name": "Channel Strategy",
+    "weight_pct": 10
+   },
+   {
+    "name": "Governance Structure (Owner and Admin Roles)",
+    "weight_pct": 8
+   },
+   {
+    "name": "Learning and Enablement",
+    "weight_pct": 18
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298991&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Aligned to Summer '24 release.",
+  "exam": {
+   "questions": 60,
+   "minutes": 90,
+   "passing_pct": 67
+  }
+ },
+ {
+  "cert": "Salesforce Certified Tableau Consultant",
+  "sections": [
+   {
+    "name": "Evaluate Current State",
+    "weight_pct": 22
+   },
+   {
+    "name": "Plan and Prepare Data Connections",
+    "weight_pct": 22
+   },
+   {
+    "name": "Design and Troubleshoot Calculations and Workbooks",
+    "weight_pct": 40
+   },
+   {
+    "name": "Establish Governance and Support Published Content",
+    "weight_pct": 16
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298993&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Sum 100. Testing on Tableau 2024.2.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 63
+  }
+ },
+ {
+  "cert": "Salesforce Certified Tableau Server Administrator",
+  "sections": [
+   {
+    "name": "Preparation",
+    "weight_pct": 20
+   },
+   {
+    "name": "Install & Configure",
+    "weight_pct": 26
+   },
+   {
+    "name": "Administration",
+    "weight_pct": 36
+   },
+   {
+    "name": "Troubleshooting",
+    "weight_pct": 12
+   },
+   {
+    "name": "Migration & Upgrade",
+    "weight_pct": 6
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298998&type=1&language=en_US",
+  "confidence": "official-page",
+  "notes": "Sum 100. Testing on Tableau Server 2022.3 (stale). 50 Qs plus up to 5 unscored.",
+  "exam": {
+   "questions": 50,
+   "minutes": 90,
+   "passing_pct": 64
+  }
+ }
+]

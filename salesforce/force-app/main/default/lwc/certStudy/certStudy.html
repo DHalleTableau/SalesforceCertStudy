@@ -69,66 +69,83 @@
                             class="slds-m-left_x-small"></lightning-button>
                     </div>
                 </template>
-                <lightning-radio-group name="mode" label="Mode" options={modeOptions} value={mode}
-                    onchange={handleMode} class="slds-m-bottom_small"></lightning-radio-group>
+                <p class="slds-text-title_caps slds-m-bottom_x-small">1. How do you want to study?</p>
+                <lightning-radio-group name="mode" label="Mode" variant="label-hidden" type="button"
+                    options={modeOptions} value={mode} onchange={handleMode}
+                    class="slds-m-bottom_x-small"></lightning-radio-group>
+                <p class="slds-text-color_weak slds-m-bottom_small">{selectHelp}</p>
                 <template lwc:if={isTestMode}>
                     <lightning-radio-group name="timer" label="Would you like a strict timer or open time?"
                         options={timerOptions} value={timerChoice} onchange={handleTimer}
                         class="slds-m-bottom_x-small"></lightning-radio-group>
                     <p class="slds-text-color_weak slds-m-bottom_small">
-                        Either way you can pause and return later — the current question is hidden while paused,
+                        Either way you can pause and return later. The current question is hidden while paused,
                         and the clock only runs while a question is on screen.
                     </p>
                 </template>
                 <template lwc:if={isPracticeMode}>
-                    <lightning-combobox name="minDifficulty" label="Minimum difficulty"
-                        options={minDifficultyOptions} value={minDifficulty} onchange={handleMinDifficulty}
-                        field-level-help="Questions are rated 1 (easiest) to 5 (hardest). Higher minimums may take longer to start while harder questions are generated."
-                        class="slds-m-bottom_small"></lightning-combobox>
-                    <lightning-input type="checkbox" label="Focus on my weaker sections" checked={focusChecked}
-                        disabled={cannotFocus} onchange={handleFocus}></lightning-input>
                     <template lwc:if={hasExamFocusNote}>
                         <p class="slds-m-bottom_x-small">{examFocusNote}</p>
                     </template>
-                    <p class="slds-text-color_weak slds-m-bottom_small">{focusHelp}</p>
+                    <div class="slds-m-bottom_small">
+                        <lightning-button variant="base" label={practiceOptionsLabel}
+                            icon-name={practiceOptionsIcon} onclick={togglePracticeOptions}></lightning-button>
+                        <span class="slds-text-color_weak slds-m-left_x-small">{practiceOptionsSummary}</span>
+                    </div>
+                    <template lwc:if={showPracticeOptions}>
+                        <div class="slds-box slds-box_x-small slds-m-bottom_small">
+                            <lightning-combobox name="minDifficulty" label="Minimum difficulty"
+                                options={minDifficultyOptions} value={minDifficulty} onchange={handleMinDifficulty}
+                                field-level-help="Questions are rated 1 (easiest) to 5 (hardest). Higher minimums may take longer to start while harder questions are generated."
+                                class="slds-m-bottom_small"></lightning-combobox>
+                            <lightning-input type="checkbox" label="Focus on my weaker sections" checked={focusChecked}
+                                disabled={cannotFocus} onchange={handleFocus}></lightning-input>
+                            <p class="slds-text-color_weak">{focusHelp}</p>
+                        </div>
+                    </template>
                 </template>
-                <p class="slds-text-body_regular slds-m-bottom_small">{selectHelp}</p>
-                <p class="slds-text-color_weak slds-m-bottom_small">
-                    Works on your phone too. Start here and pick up where you left off on any device.
-                </p>
-                <lightning-input type="search" label="Search certifications" value={filterText}
-                    onchange={handleFilter} class="slds-m-bottom_x-small"></lightning-input>
-                <div class="slds-grid slds-wrap slds-gutters_x-small slds-m-bottom_x-small">
-                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
-                        <lightning-combobox name="area" label="Product area" value={areaFilter}
-                            options={areaFilterOptions} onchange={handleAreaFilter}></lightning-combobox>
-                    </div>
-                    <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
-                        <lightning-combobox name="type" label="Type" value={typeFilter}
-                            options={typeFilterOptions} onchange={handleTypeFilter}></lightning-combobox>
-                    </div>
-                </div>
-                <div class="slds-grid slds-wrap slds-gutters_small slds-m-bottom_small">
-                    <div class="slds-col">
-                        <lightning-input type="checkbox" label="Hide retiring exams" checked={hideRetiring}
-                            onchange={handleHideRetiring}></lightning-input>
-                    </div>
-                    <div class="slds-col">
-                        <lightning-input type="checkbox" label={hideEarnedLabel} checked={hideEarned}
-                            onchange={handleHideEarned}></lightning-input>
-                    </div>
-                </div>
+
+                <p class="slds-text-title_caps slds-m-top_small slds-m-bottom_x-small">2. Pick certifications</p>
                 <div class="slds-m-bottom_x-small">
                     <template lwc:if={hasCurrentGoals}>
-                        <lightning-button variant="base" label={upcomingSelectLabel} onclick={selectUpcoming}
-                            class="slds-m-right_small"></lightning-button>
+                        <lightning-button variant="neutral" label={upcomingSelectLabel} onclick={selectUpcoming}
+                            class="slds-m-right_x-small"></lightning-button>
                     </template>
-                    <lightning-button variant="base" label="My exams" onclick={showGoals}></lightning-button>
+                    <template lwc:if={hasLastSelection}>
+                        <lightning-button variant="neutral" label={lastSelectionLabel}
+                            onclick={selectLastSession} class="slds-m-right_x-small"></lightning-button>
+                    </template>
+                    <lightning-button variant="neutral" label="My exams and reminders" onclick={showGoals}></lightning-button>
                 </div>
-                <template lwc:if={hasLastSelection}>
-                    <div class="slds-m-bottom_x-small">
-                        <lightning-button variant="base" label={lastSelectionLabel}
-                            onclick={selectLastSession}></lightning-button>
+                <lightning-input type="search" label="Search certifications" variant="label-hidden"
+                    placeholder="Search certifications" value={filterText}
+                    onchange={handleFilter} class="slds-m-bottom_x-small"></lightning-input>
+                <div class="slds-m-bottom_x-small">
+                    <lightning-button variant="base" label={filtersLabel} icon-name={filtersIcon}
+                        onclick={toggleFilters}></lightning-button>
+                </div>
+                <template lwc:if={showFilters}>
+                    <div class="slds-box slds-box_x-small slds-m-bottom_small">
+                        <div class="slds-grid slds-wrap slds-gutters_x-small slds-m-bottom_x-small">
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <lightning-combobox name="area" label="Product area" value={areaFilter}
+                                    options={areaFilterOptions} onchange={handleAreaFilter}></lightning-combobox>
+                            </div>
+                            <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-2">
+                                <lightning-combobox name="type" label="Type" value={typeFilter}
+                                    options={typeFilterOptions} onchange={handleTypeFilter}></lightning-combobox>
+                            </div>
+                        </div>
+                        <div class="slds-grid slds-wrap slds-gutters_small">
+                            <div class="slds-col">
+                                <lightning-input type="checkbox" label="Hide retiring exams" checked={hideRetiring}
+                                    onchange={handleHideRetiring}></lightning-input>
+                            </div>
+                            <div class="slds-col">
+                                <lightning-input type="checkbox" label={hideEarnedLabel} checked={hideEarned}
+                                    onchange={handleHideEarned}></lightning-input>
+                            </div>
+                        </div>
                     </div>
                 </template>
                 <template lwc:if={selectedCount}>
@@ -163,6 +180,9 @@
                 <div class="slds-m-top_small">
                     <lightning-button variant="brand" label={startLabel} onclick={start}
                         disabled={noneSelected}></lightning-button>
+                    <span class="slds-text-color_weak slds-m-left_small slds-text-body_small">
+                        Works on your phone too: pick up where you left off on any device.
+                    </span>
                 </div>
                 <div class="contrib-strip">
                     <lightning-button variant="base" label="Share a study resource" icon-name="utility:link"
@@ -700,6 +720,10 @@
                                                 <lightning-button variant="base" label={x.scoresLabel} data-id={x.id}
                                                     onclick={editExamScores}></lightning-button>
                                             </template>
+                                            <template lwc:if={x.canCompare}>
+                                                <lightning-button variant="base" label="Compare attempts" data-code={x.certCode}
+                                                    onclick={showTrend} class="slds-m-left_small"></lightning-button>
+                                            </template>
                                             <lightning-button variant="base" label="Delete" data-id={x.id}
                                                 onclick={askDeleteExam} class="slds-m-left_small"></lightning-button>
                                         </template>
@@ -713,6 +737,38 @@
                                     </div>
                                 </div>
                             </template>
+                        </div>
+                    </template>
+                    <template lwc:if={trend}>
+                        <div class="slds-box slds-box_x-small slds-m-bottom_small">
+                            <p class="slds-text-heading_small slds-m-bottom_x-small">{trend.certName}: section scores by attempt</p>
+                            <p class="slds-text-color_weak slds-text-body_small slds-m-bottom_x-small">{trendPassNote}</p>
+                            <div class="slds-scrollable_x">
+                                <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                                    <thead>
+                                        <tr class="slds-line-height_reset">
+                                            <th scope="col">Section</th>
+                                            <template for:each={trend.attempts} for:item="a">
+                                                <th scope="col" key={a.id}>{a.label}</th>
+                                            </template>
+                                            <th scope="col">Latest change</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template for:each={trendRows} for:item="s">
+                                            <tr key={s.name}>
+                                                <th scope="row">{s.name}</th>
+                                                <template for:each={s.cells} for:item="c">
+                                                    <td key={c.key} class={c.cls}>{c.text}</td>
+                                                </template>
+                                                <td class={s.changeCls}>{s.changeText}</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <lightning-button variant="base" label="Close" onclick={closeTrend}
+                                class="slds-m-top_x-small"></lightning-button>
                         </div>
                     </template>
                     <template lwc:if={noCompleted}>

@@ -1,0 +1,30 @@
+# Slack app manifest for Cert Study (proof of concept).
+# Create the app at https://api.slack.com/apps > Create New App > From a manifest, paste this.
+# Replace REQUEST_BASE with the public base URL of the Apex REST endpoint once confirmed
+# (planned: https://trailsignup-5d9fea1e5cdf7f.my.site.com/sfcertstudy/services/apexrest/slack).
+display_information:
+  name: Cert Study
+  description: Practice Salesforce certification questions in Slack.
+features:
+  bot_user:
+    display_name: Cert Study
+    always_online: false
+  slash_commands:
+    - command: /certstudy
+      url: REQUEST_BASE/commands
+      description: Practice certification questions
+      usage_hint: "link CODE | practice <cert> | stop"
+      should_escape: false
+oauth_config:
+  scopes:
+    bot:
+      - commands
+      - chat:write
+      - im:write
+settings:
+  interactivity:
+    is_enabled: true
+    request_url: REQUEST_BASE/actions
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

@@ -1,0 +1,532 @@
+[
+ {
+  "cert": "Salesforce Accredited Agentforce 360 for Public Sector Professional",
+  "sections": [],
+  "source_url": "",
+  "confidence": "not-found",
+  "notes": "Official exam guide page not located. Searches returned only third-party sites; trailhead.salesforce.com/help?article=... guesses returned generic Trailhead Help page; trailheadacademy.salesforce.com/certificate/exam-public-sector-solutions-ap---AP-222 exists but fetched as empty (JS-rendered). Search snippet (third-party, not recorded as official) said credential was renamed from Public Sector Solutions Accredited Professional (AP-222)."
+ },
+ {
+  "cert": "Salesforce Accredited Agentforce Health Professional",
+  "sections": [
+   {
+    "name": "Discovery",
+    "weight_pct": 11
+   },
+   {
+    "name": "Design",
+    "weight_pct": 42
+   },
+   {
+    "name": "Implement",
+    "weight_pct": 42
+   },
+   {
+    "name": "Deploy",
+    "weight_pct": 5
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298821&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Guide says questions align to Summer '24 release (page itself is current as rendered 2026-11).",
+  "exam": {
+   "questions": 60,
+   "minutes": 90,
+   "passing_pct": 63
+  }
+ },
+ {
+  "cert": "Salesforce Certified Agentforce Field Service and Operations Consultant",
+  "sections": [
+   {
+    "name": "Managing Resources",
+    "weight_pct": 16
+   },
+   {
+    "name": "Managing Work Orders",
+    "weight_pct": 23
+   },
+   {
+    "name": "Managing Scheduling and Optimization",
+    "weight_pct": 28
+   },
+   {
+    "name": "Configuring Mobility",
+    "weight_pct": 10
+   },
+   {
+    "name": "Managing Inventory",
+    "weight_pct": 8
+   },
+   {
+    "name": "Managing Assets",
+    "weight_pct": 5
+   },
+   {
+    "name": "Configuring Maintenance Plans",
+    "weight_pct": 5
+   },
+   {
+    "name": "Permissions and Sharing",
+    "weight_pct": 5
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298947&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Guide says questions align to Spring '23 release. Up to 5 unscored extra.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 63
+  }
+ },
+ {
+  "cert": "Salesforce Certified Agentforce Sales Foundations",
+  "sections": [
+   {
+    "name": "Planning",
+    "weight_pct": 21
+   },
+   {
+    "name": "Customer Engagement",
+    "weight_pct": 15
+   },
+   {
+    "name": "Deal Management",
+    "weight_pct": 37
+   },
+   {
+    "name": "Pipeline Management",
+    "weight_pct": 12
+   },
+   {
+    "name": "Forecasting",
+    "weight_pct": 6
+   },
+   {
+    "name": "Customer Success",
+    "weight_pct": 9
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298982&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Guide says 40 questions plus up to 5 unscored; aligned to Winter '24.",
+  "exam": {
+   "questions": 40,
+   "minutes": 105,
+   "passing_pct": 70
+  }
+ },
+ {
+  "cert": "Salesforce Certified B2C Commerce Developer",
+  "sections": [
+   {
+    "name": "B2C Commerce Setup",
+    "weight_pct": 11
+   },
+   {
+    "name": "Work With a B2C Site",
+    "weight_pct": 12
+   },
+   {
+    "name": "Data Management Using Business Manager Usage",
+    "weight_pct": 24
+   },
+   {
+    "name": "Application Development",
+    "weight_pct": 53
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298941&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Spring '23.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 65
+  }
+ },
+ {
+  "cert": "Salesforce Certified Data 360 Consultant",
+  "sections": [
+   {
+    "name": "Solution Positioning",
+    "weight_pct": 14
+   },
+   {
+    "name": "Data 360 Setup and Administration",
+    "weight_pct": 13
+   },
+   {
+    "name": "Data Source Connection and Ingestion",
+    "weight_pct": 18
+   },
+   {
+    "name": "Harmonization and Unification",
+    "weight_pct": 17
+   },
+   {
+    "name": "Data Enhancements, Sharing, and Analysis",
+    "weight_pct": 18
+   },
+   {
+    "name": "Data Activations and Utilization",
+    "weight_pct": 20
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298940&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Spring '26.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 70
+  }
+ },
+ {
+  "cert": "Salesforce Certified Marketing Cloud Account Engagement Specialist",
+  "sections": [
+   {
+    "name": "Visitors and Prospects",
+    "weight_pct": 8
+   },
+   {
+    "name": "Administration",
+    "weight_pct": 11
+   },
+   {
+    "name": "Account Engagement Forms, Form Handlers and Landing Pages",
+    "weight_pct": 20
+   },
+   {
+    "name": "Lead Management",
+    "weight_pct": 24
+   },
+   {
+    "name": "Email Marketing",
+    "weight_pct": 20
+   },
+   {
+    "name": "Engagement Studio",
+    "weight_pct": 17
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298953&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Summer '23.",
+  "exam": {
+   "questions": 60,
+   "minutes": 90,
+   "passing_pct": 72
+  }
+ },
+ {
+  "cert": "Salesforce Certified Marketing Cloud Engagement Foundations",
+  "sections": [
+   {
+    "name": "Marketing Concepts",
+    "weight_pct": 28
+   },
+   {
+    "name": "Marketing Cloud Engagement Basics",
+    "weight_pct": 22
+   },
+   {
+    "name": "Email Sending and Journeys",
+    "weight_pct": 22
+   },
+   {
+    "name": "Data Management",
+    "weight_pct": 18
+   },
+   {
+    "name": "Reporting and Analytics",
+    "weight_pct": 10
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298962&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Summer '24. 40 questions plus up to 5 unscored.",
+  "exam": {
+   "questions": 40,
+   "minutes": 70,
+   "passing_pct": 65
+  }
+ },
+ {
+  "cert": "Salesforce Certified MuleSoft Developer II",
+  "sections": [
+   {
+    "name": "Expose production-ready Anypoint Platform-managed APIs from Mule applications",
+    "weight_pct": 13
+   },
+   {
+    "name": "Implement maintainable and modular Mule applications and their Maven builds",
+    "weight_pct": 25
+   },
+   {
+    "name": "Implement monitorable Mule applications",
+    "weight_pct": 15
+   },
+   {
+    "name": "Implement performant and reliable Mule applications",
+    "weight_pct": 27
+   },
+   {
+    "name": "Secure data at rest and in transit",
+    "weight_pct": 20
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298955&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Spring '24.",
+  "exam": {
+   "questions": 60,
+   "minutes": 120,
+   "passing_pct": 70
+  }
+ },
+ {
+  "cert": "Salesforce Certified Omnistudio Consultant",
+  "sections": [
+   {
+    "name": "Omnistudio Fundamentals",
+    "weight_pct": 16
+   },
+   {
+    "name": "Flexcards",
+    "weight_pct": 18
+   },
+   {
+    "name": "Omniscripts",
+    "weight_pct": 17
+   },
+   {
+    "name": "Integration Procedures",
+    "weight_pct": 17
+   },
+   {
+    "name": "Data Mappers",
+    "weight_pct": 17
+   },
+   {
+    "name": "Best Fit Solutions",
+    "weight_pct": 15
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298970&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Spring '26.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 67
+  }
+ },
+ {
+  "cert": "Salesforce Certified Platform App Builder",
+  "sections": [
+   {
+    "name": "Salesforce Fundamentals",
+    "weight_pct": 18
+   },
+   {
+    "name": "Data Modeling and Management",
+    "weight_pct": 20
+   },
+   {
+    "name": "Business Logic and Process Automation",
+    "weight_pct": 32
+   },
+   {
+    "name": "User Interface",
+    "weight_pct": 17
+   },
+   {
+    "name": "App Deployment",
+    "weight_pct": 13
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298964&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to SU '26. Old 2018 PDF (SGCertifiedPlatformAppBuilder.pdf) has different weights/63% - superseded.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 73
+  }
+ },
+ {
+  "cert": "Salesforce Certified Platform Development Lifecycle and Deployment Architect",
+  "sections": [
+   {
+    "name": "Application Lifecycle Management",
+    "weight_pct": 8
+   },
+   {
+    "name": "Planning",
+    "weight_pct": 13
+   },
+   {
+    "name": "System Design",
+    "weight_pct": 15
+   },
+   {
+    "name": "Building",
+    "weight_pct": 14
+   },
+   {
+    "name": "Deploying",
+    "weight_pct": 14
+   },
+   {
+    "name": "Testing",
+    "weight_pct": 13
+   },
+   {
+    "name": "Releasing",
+    "weight_pct": 13
+   },
+   {
+    "name": "Operating",
+    "weight_pct": 10
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298968&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Spring '23.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 65
+  }
+ },
+ {
+  "cert": "Salesforce Certified Platform Sharing and Visibility Architect",
+  "sections": [
+   {
+    "name": "Permissions to Standard Objects, Custom Objects, and Fields",
+    "weight_pct": 27
+   },
+   {
+    "name": "Access to Records",
+    "weight_pct": 39
+   },
+   {
+    "name": "Access to Other Data",
+    "weight_pct": 16
+   },
+   {
+    "name": "Implications of Security Model Choice",
+    "weight_pct": 18
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298977&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Winter '23.",
+  "exam": {
+   "questions": 60,
+   "minutes": 120,
+   "passing_pct": 58
+  }
+ },
+ {
+  "cert": "Salesforce Certified Slack Administrator",
+  "sections": [
+   {
+    "name": "Fundamentals",
+    "weight_pct": 18
+   },
+   {
+    "name": "User Lifecycle Management",
+    "weight_pct": 13
+   },
+   {
+    "name": "Workspace and Org Management",
+    "weight_pct": 17
+   },
+   {
+    "name": "App and AI Administration and Automations",
+    "weight_pct": 20
+   },
+   {
+    "name": "Governance, Security and Compliance",
+    "weight_pct": 22
+   },
+   {
+    "name": "Enabling Slack Success (Analytics and Adoption)",
+    "weight_pct": 10
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298990&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to Spring '26.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 65
+  }
+ },
+ {
+  "cert": "Salesforce Certified Tableau Architect",
+  "sections": [
+   {
+    "name": "Design a Tableau Infrastructure",
+    "weight_pct": 22
+   },
+   {
+    "name": "Deploy Tableau Server",
+    "weight_pct": 37
+   },
+   {
+    "name": "Monitor and Maintain a Tableau Deployment",
+    "weight_pct": 41
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005298985&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. 54 questions plus up to 5 unscored; tests Tableau product version 2024.2.",
+  "exam": {
+   "questions": 54,
+   "minutes": 105,
+   "passing_pct": 63
+  }
+ },
+ {
+  "cert": "Salesforce Certified Tableau Next Consultant",
+  "sections": [
+   {
+    "name": "Data Setup",
+    "weight_pct": 20
+   },
+   {
+    "name": "Agentic Experiences",
+    "weight_pct": 25
+   },
+   {
+    "name": "Embedding, Cross-Cloud, & Interoperability",
+    "weight_pct": 20
+   },
+   {
+    "name": "Basic Setup & Admin",
+    "weight_pct": 10
+   },
+   {
+    "name": "Visualizations & Dashboards",
+    "weight_pct": 15
+   },
+   {
+    "name": "Managing Workspaces & Orgs",
+    "weight_pct": 10
+   }
+  ],
+  "source_url": "https://help.salesforce.com/s/articleView?id=005387158&language=en_US&type=1",
+  "confidence": "official-page",
+  "notes": "Weights sum to 100. Aligned to July 262.11 release.",
+  "exam": {
+   "questions": 60,
+   "minutes": 105,
+   "passing_pct": 65
+  }
+ }
+]

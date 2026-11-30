@@ -330,6 +330,97 @@ public without sharing class CertStudyService {
         return out;
     }
 
+    // -------------------------------- score trends across attempts
+
+    public class TrendAttempt {
+        public Id id;
+        public Date takenOn;
+        public String status;
+    }
+
+    public class TrendSection {
+        public String name;
+        public List<Decimal> pcts = new List<Decimal>(); // one per attempt, null where that attempt did not report it
+        public Decimal change;                            // latest minus the previous reported score, null if fewer than two
+    }
+
+    public class Trend {
+        public String certName;
+        public Integer passingScore;
+        public Boolean passingEstimated = false;
+        public List<TrendAttempt> attempts = new List<TrendAttempt>();
+        public List<TrendSection> sections = new List<TrendSection>();
+    }
+
+    /**
+     * Section scores for every saved attempt at one exam, oldest first, so a learner who failed more than once
+     * can see how each section moved. Sections are matched by the app section they were mapped to (or by the
+     * report's own name when unmapped). Attempts without saved scores are left out.
+     */
+    public static Trend scoreTrend(Id userId, String certCode) {
+        List<Cert__c> certs = [SELECT Name, Passing_Score__c FROM Cert__c WHERE Cert_Code__c = :certCode LIMIT 1];
+        if (certs.isEmpty()) throw new ServiceException('That certification was not found.');
+        Trend t = new Trend();
+        t.certName = certs[0].Name;
+        t.passingEstimated = certs[0].Passing_Score__c == null;
+        t.passingScore = (certs[0].Passing_Score__c == null ? EXAM_DEFAULT_PASS : certs[0].Passing_Score__c).intValue();
+        List<String> keyOrder = new List<String>();
+        Map<String, TrendSection> byKey = new Map<String, TrendSection>();
+        List<Map<String, Decimal>> perAttempt = new List<Map<String, Decimal>>();
+        for (Study_Goal__c g : [
+            SELECT Id, Exam_Date__c, Outcome_Recorded_On__c, Status__c, Section_Scores_JSON__c
+            FROM Study_Goal__c
+            WHERE User__c = :userId AND Cert__r.Cert_Code__c = :certCode AND Status__c != :GOAL_STUDYING
+            ORDER BY Outcome_Recorded_On__c ASC NULLS LAST, CreatedDate ASC
+            LIMIT 50
+        ]) {
+            if (String.isBlank(g.Section_Scores_JSON__c)) continue;
+            Map<String, Decimal> scores = new Map<String, Decimal>();
+            try {
+                for (Object o : (List<Object>) JSON.deserializeUntyped(g.Section_Scores_JSON__c)) {
+                    Map<String, Object> m = (Map<String, Object>) o;
+                    String key = String.isNotBlank((String) m.get('domain')) ? (String) m.get('domain') : (String) m.get('name');
+                    if (String.isBlank(key)) continue;
+                    scores.put(key, Decimal.valueOf(String.valueOf(m.get('pct'))));
+                }
+            } catch (Exception e) {
+                continue; // unreadable scores are skipped, never fatal
+            }
+            if (scores.isEmpty()) continue;
+            TrendAttempt a = new TrendAttempt();
+            a.id = g.Id;
+            a.takenOn = g.Outcome_Recorded_On__c != null ? g.Outcome_Recorded_On__c : g.Exam_Date__c;
+            a.status = g.Status__c;
+            t.attempts.add(a);
+            perAttempt.add(scores);
+            for (String k : scores.keySet()) {
+                if (!byKey.containsKey(k)) {
+                    TrendSection s = new TrendSection();
+                    s.name = k;
+                    byKey.put(k, s);
+                    keyOrder.add(k);
+                }
+            }
+        }
+        keyOrder.sort();
+        for (String k : keyOrder) {
+            TrendSection s = byKey.get(k);
+            Decimal latestPct;
+            Decimal priorPct;
+            for (Map<String, Decimal> scores : perAttempt) {
+                Decimal v = scores.get(k);
+                s.pcts.add(v);
+                if (v != null) {
+                    priorPct = latestPct;
+                    latestPct = v;
+                }
+            }
+            if (latestPct != null && priorPct != null) s.change = latestPct - priorPct;
+            t.sections.add(s);
+        }
+        return t;
+    }
+
     // -------------------------------- exam section scores (after a failed exam)
 
     public static final Decimal EXAM_DEFAULT_PASS = 70;
