@@ -5,11 +5,14 @@
 // Default is a DRY RUN: it only lists differences in the debug log (look for lines starting DIFF / SAME / SKIP).
 //   applySections   = true  -> replace Domains_JSON__c where the sections or weights differ (certs with an outline only)
 //   applyExamFormat = true  -> also set Num_Questions__c, Duration_Min__c, Passing_Score__c from the official guide
+//   seedMissing     = true  -> for certs with NO outline yet, set sections + exam format from the official guide and mark the
+//                              overview as derived, so the AI derivation (which reads our resources and can drift) is skipped
 //   purgeOldReady   = true  -> with applySections, delete unclaimed Ready questions tagged with a section name that no longer exists
 // Answered questions and history are never touched.
-Boolean applySections = false;
-Boolean applyExamFormat = false;
-Boolean purgeOldReady = false;
+Boolean applySections = true;
+Boolean applyExamFormat = true;
+Boolean seedMissing = true;
+Boolean purgeOldReady = true;
 
 List<String> rows = new List<String>{
     'Salesforce Accredited Agentforce Health Professional@@60@@90@@63@@Discovery::11||Design::42||Implement::42||Deploy::5',
@@ -71,7 +74,7 @@ List<String> rows = new List<String>{
 };
 
 Map<String, Cert__c> byName = new Map<String, Cert__c>();
-for (Cert__c c : [SELECT Id, Name, Domains_JSON__c, Num_Questions__c, Duration_Min__c, Passing_Score__c FROM Cert__c]) {
+for (Cert__c c : [SELECT Id, Name, Domains_JSON__c, Overview_Derived_At__c, Num_Questions__c, Duration_Min__c, Passing_Score__c FROM Cert__c]) {
     byName.put(c.Name, c);
 }
 
@@ -89,9 +92,16 @@ for (String row : rows) {
     String officialStr = '';
     for (Map<String, Object> m : official) officialStr += m.get('name') + ' ' + m.get('weight_pct') + '%; ';
     Boolean changed = false;
+    Boolean seededNow = false;
     if (String.isBlank(c.Domains_JSON__c)) {
         skipped++;
-        System.debug('SKIP no outline yet (derives on first use): ' + c.Name + ' -> ' + officialStr);
+        System.debug((seedMissing ? 'SEED ' : 'SKIP no outline yet (derives on first use): ') + c.Name + ' -> ' + officialStr);
+        if (seedMissing) {
+            c.Domains_JSON__c = JSON.serialize(official);
+            c.Overview_Derived_At__c = DateTime.now();
+            changed = true;
+            seededNow = true;
+        }
     } else {
         String currentStr = '';
         Boolean differs = false;
@@ -126,7 +136,7 @@ for (String row : rows) {
     if ((q != null && c.Num_Questions__c != q) || (m2 != null && c.Duration_Min__c != m2) || (ps != null && c.Passing_Score__c != ps)) {
         System.debug('FORMAT ' + c.Name + ' now ' + c.Num_Questions__c + ' q / ' + c.Duration_Min__c + ' min / ' + c.Passing_Score__c
             + '% ; official ' + q + ' q / ' + m2 + ' min / ' + ps + '%');
-        if (applyExamFormat) {
+        if (applyExamFormat || seededNow) {
             if (q != null) c.Num_Questions__c = q;
             if (m2 != null) c.Duration_Min__c = m2;
             if (ps != null) c.Passing_Score__c = ps;
@@ -136,10 +146,10 @@ for (String row : rows) {
     if (changed) toUpdate.add(c);
 }
 System.debug('SUMMARY same=' + same + ' differ=' + diff + ' noOutlineYet=' + skipped + ' notInOrg=' + missing
-    + ' updating=' + toUpdate.size() + (applySections || applyExamFormat ? '' : ' (dry run, nothing saved)'));
+    + ' updating=' + toUpdate.size() + (applySections || applyExamFormat || seedMissing ? '' : ' (dry run, nothing saved)'));
 if (!toUpdate.isEmpty()) update toUpdate;
 
-if (applySections && purgeOldReady) {
+if ((applySections || seedMissing) && purgeOldReady) {
     Integer deleted = 0;
     for (Cert__c c : toUpdate) {
         Set<String> keep = new Set<String>();
