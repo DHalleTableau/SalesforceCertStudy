@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>G05 Rollup Summary</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">AW Computing has a master-detail relationship between Project__c (master) and Task_Item__c (detail). Management wants the total hours logged across all tasks shown on each project record.
+Which feature should the app builder implement?
++ A roll-up summary field on Project__c that sums the task hours.
+- A record-triggered flow on Task_Item__c that updates Project__c.
+- An Apex trigger on Task_Item__c that totals hours on the parent.
+Why: The master-detail relationship stated in sentence one makes a roll-up summary available, so flow and Apex are heavier tools for the same result.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">by-the-book</value>
+    </values>
+</CustomMetadata>

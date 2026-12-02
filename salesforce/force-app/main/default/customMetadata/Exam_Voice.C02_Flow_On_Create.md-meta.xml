@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>C02 Flow On Create</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Cloud Kicks uses a record-triggered flow to populate a custom field on an opportunity when its Stage changes to Closed Won. The flow has processed several hundred opportunities since it was activated last week.
+A sales representative reports that an opportunity created directly in the Closed Won stage does not have the field populated. Other opportunities owned by the same representative were processed correctly.
+What should the administrator check first?
++ Whether the flow is triggered when a record is created.
+- Whether the flow runs in system context without sharing.
+- Whether the flow is set to run before the record is saved.
+- Whether the representative can edit the custom field.
+Why: The contrast (created directly in Closed Won, while changed records work) isolates record creation. Context and field access would affect all of the representative's records.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">troubleshoot</value>
+    </values>
+</CustomMetadata>

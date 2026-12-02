@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>G07 LDV Index</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Universal Containers has a custom Order__c object with 15 million records. A custom Lightning component filters recent orders on the custom External_Order_Number__c text field, and its queries frequently time out.
+What should the technical architect recommend first?
+- Archive Order__c records older than two years into a big object.
++ Mark External_Order_Number__c as an External ID so it is indexed.
+- Move the query into a Queueable Apex class so it runs asynchronously.
+Why: The timeout comes from filtering on an unindexed field. An External ID creates an index and makes the query selective; archiving is a longer-term strategy and async does not fix selectivity.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">troubleshoot</value>
+    </values>
+</CustomMetadata>

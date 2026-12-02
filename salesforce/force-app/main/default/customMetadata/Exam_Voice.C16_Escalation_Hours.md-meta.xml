@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>C16 Escalation Hours</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Universal Containers has escalation rules for premium support cases. Cases should escalate if they are not resolved within two business hours. The premium team works Monday through Friday, 8:00 AM to 6:00 PM.
+A case created late Friday afternoon escalated on Friday evening. The case met the rule criteria and was routed to the correct queue.
+Which configuration should the administrator review?
++ The business hours used by the escalation rule entry.
+- The business hours used by the case assignment rule.
+- The business hours used by the case auto-response rule.
+Why: Escalation rule entries are the only one of the three that use business hours, and "escalated on Friday evening" means the clock ran outside 8-6.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">troubleshoot</value>
+    </values>
+</CustomMetadata>

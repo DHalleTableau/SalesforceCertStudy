@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>B04 Lead Assignment</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Northern Trail Outfitters receives thousands of leads each week from web forms, trade shows, and purchased lists. Leads from specific regions must be routed to the matching regional queue, and leads with no region go to a default inside sales user.
+Which feature should the consultant recommend to meet this requirement?
++ Lead assignment rules with a default lead owner in Lead Settings
+- Auto-response rules paired with a public group for each region
+- Enterprise Territory Management with territory assignment rules
+- Omni-Channel routing configurations for each regional queue
+Why: Routing new leads by field value, with a fallback owner, is exactly what lead assignment rules and the default lead owner do. Territories and Omni-Channel are heavier tools for other problems.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">by-the-book</value>
+    </values>
+</CustomMetadata>

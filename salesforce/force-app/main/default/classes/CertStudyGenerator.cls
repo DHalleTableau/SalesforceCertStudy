@@ -15,7 +15,31 @@ public without sharing class CertStudyGenerator {
     public static final Integer AVOID_STEMS_LIMIT = 40;
     public static final Integer MIN_FEEDBACK_LENGTH = 100;
     public static final Integer MIN_SENTENCE_LENGTH_FOR_DUPLICATE_CHECK = 15;
-    public static final Decimal LENGTH_BIAS_MARGIN = 1.6;
+    /** Average correct-option length may be at most this multiple of the average wrong-option length (was 1.6 before v0.16.0). */
+    public static final Decimal LENGTH_BIAS_MARGIN = 1.15;
+    /** Single-answer formats: the correct option may not be the longest by more than this multiple of the longest wrong one. */
+    public static final Decimal LONGEST_OPTION_MARGIN = 1.05;
+    /** Questions at or above this difficulty get a second, blind model call before they are saved. */
+    public static final Integer BLIND_MIN_DIFFICULTY = 4;
+    public static final Integer MAX_EXHIBIT_CHARS = 4000;
+    public static final String READ_LITERALLY_LABEL = '**Read it literally:**';
+
+    /** v0.16.0 style cycle (10 slots): 3 exhibit, 2 by-the-book, 2 troubleshoot, 1 each of the rest. */
+    public static final List<String> STYLE_CYCLE = new List<String>{
+        'exhibit', 'by-the-book', 'troubleshoot', 'exhibit', 'root-cause',
+        'by-the-book', 'exhibit', 'troubleshoot', 'disqualifier', 'key-consideration'
+    };
+    /** Styles written under the exam-voice rules; anything else predates v0.16.0. */
+    public static final List<String> REALISM_STYLES = new List<String>{
+        'exhibit', 'by-the-book', 'troubleshoot', 'root-cause', 'disqualifier', 'key-consideration'
+    };
+    /** Styles where at least one wrong option should work in practice (the expert trap); logged, not enforced. */
+    public static final Set<String> TRAP_STYLES = new Set<String>{ 'by-the-book', 'troubleshoot' };
+    /** Distractor types from exam-voice rule 12. */
+    public static final Set<String> DISTRACTOR_TYPES = new Set<String>{
+        'code', 'heavier-tool', 'legacy', 'violates-constraint', 'wrong-purpose',
+        'misstated-behavior', 'impossible', 'mislabeled', 'expert'
+    };
 
     private static final List<String> KEY_LETTERS = new List<String>{ 'A', 'B', 'C', 'D', 'E' };
     private static final List<String> ARTIFACT_MARKERS = new List<String>{
@@ -35,6 +59,15 @@ public without sharing class CertStudyGenerator {
         public Integer difficulty;
         public String domain;
         public String style;
+        public String readLiterally = '';
+        public String optionPattern = 'parallel';
+        public Boolean typesProvided = false;
+        /** Final option key -> distractor type ("correct" for correct options). */
+        public Map<String, String> distractorTypes = new Map<String, String>();
+        public List<String> exampleNames = new List<String>();
+        /** Blind-check result for admin review; null when no check ran. */
+        public Map<String, Object> blind;
+        public Boolean blindRejected = false;
     }
 
     // ---------------------------------------------------------------- rotation
@@ -121,13 +154,13 @@ public without sharing class CertStudyGenerator {
         return 1;
     }
 
-    /** 8-slot cycle: 5 terminology + one each of three scenario flavors. */
+    /**
+     * Style for the Nth generated question (STYLE_CYCLE). The slot shifts by one every 10 questions so a
+     * style is not tied to the same format and difficulty slot (those also cycle on the question count).
+     */
     public static String nextStyle(Integer total) {
-        Integer slot = Math.mod(total, 8);
-        if (slot == 5) return 'scenario-general';
-        if (slot == 6) return 'scenario-first-action';
-        if (slot == 7) return 'scenario-root-cause';
-        return 'terminology';
+        Integer t = total == null ? 0 : total;
+        return STYLE_CYCLE[Math.mod(t + t / 10, STYLE_CYCLE.size())];
     }
 
     public static final Integer DOMAIN_CYCLE_LENGTH = 20;
@@ -252,6 +285,48 @@ public without sharing class CertStudyGenerator {
         String certName, String domain, Integer difficulty, String format,
         String style, String grounding, List<String> avoidStems
     ) {
+        return buildQuestionPrompt(
+            certName, domain, difficulty, format, style, grounding, avoidStems,
+            CertStudyExamVoice.pick(optionCount(format), style, CertStudyExamVoice.EXAMPLES_PER_PROMPT)
+        );
+    }
+
+    /** Style instruction for the prompt; the v0.16.0 styles first, then the older ones (kept for tests and reruns). */
+    public static String styleInstruction(String style) {
+        if (style == 'exhibit') {
+            return 'Write this as an EXHIBIT question (exam-voice rule 15). Put a short artifact (5-25 lines, plain text, no markdown fences or backticks) in "exhibit" and refer to it in the stem ("Refer to the exhibit." or "...shown in the exhibit."). Pick an artifact that fits this exam and domain: for developer and architect exams, Apex, SOQL, a trigger, LWC JavaScript or HTML, a JSON payload, a debug log or an error message; for administrator, consultant and specialist exams, a configuration artifact such as a field list with types, a permission or sharing table, a validation rule or formula, a flow outline, assignment or escalation rule entries, report type settings, a prompt template with merge fields, or Agentforce topic instructions and an action list. Use realistic API names and exact syntax. The question must require reading the exhibit (what happens, what is wrong, what to change), not recalling a definition. Do NOT copy the exhibit into the stem.';
+        }
+        if (style == 'by-the-book') {
+            return 'Write this as a BY-THE-BOOK question (exam-voice rules 9, 16, 17): a requirement where at least two options would work in practice, and the correct one is the documented answer: the lowest rung of the solution ladder, or the narrowest access (least privilege). Include an "expert" or "heavier-tool" distractor that an experienced implementer might prefer but that is more than the stem asks for.';
+        }
+        if (style == 'troubleshoot') {
+            return 'Write this as a TROUBLESHOOTING question (exam-voice rule 22): describe the setup, then the symptom plus one or two facts the role has already confirmed, and where possible a contrast that isolates the variable ("other users with the same permission set can..."). Ask what to check, review or verify FIRST, or what to investigate NEXT. Wrong options are real, valid checks that the confirmed facts rule out or that come later.';
+        }
+        if (style == 'root-cause') {
+            return 'Write this as a MOST LIKELY CAUSE question: describe an unexpected behavior and what has been confirmed, then ask "What is the most likely cause of this issue?" or "What explains this behavior?". Wrong options are real causes of similar symptoms that a stated fact rules out, or plausible misstatements of how the feature works.';
+        }
+        if (style == 'disqualifier') {
+            return 'Write this as a REQUIREMENT WITH A DISQUALIFYING CONSTRAINT (exam-voice rule 23): state the requirement, then one more requirement or stated fact that rules out the most obvious answer (for example a lookup relationship that rules out a roll-up summary). The most obvious answer must be one of the wrong options.';
+        }
+        if (style == 'key-consideration') {
+            return 'Write this as a KEY CONSIDERATION question: "What is a key consideration when [doing X]?" or "What should the [role] consider before [doing X]?". Options are statements about how a feature behaves; exactly the correct number are accurate per Salesforce documentation and the rest are plausible misstatements.';
+        }
+        if (style == 'scenario-general') {
+            return 'Write this as a REALISTIC WORK SCENARIO question: describe a specific situation, request, or problem someone in this role would face, then ask what the correct action/approach is. Do NOT write a plain definition-recall question -- the user should have to apply the concept to the scenario, not just identify a term.';
+        }
+        if (style == 'scenario-first-action') {
+            return 'Write this as a PRIORITIZATION scenario: describe a specific situation, then ask what the FASTEST or FIRST thing to do is -- not just a correct action in the abstract, but the right first/immediate step among several plausible next steps. The wrong options should be things that are eventually reasonable but wrong AS THE FIRST STEP (wrong order, premature, or address a lower-priority concern first).';
+        }
+        if (style == 'scenario-root-cause') {
+            return 'Write this as a ROOT-CAUSE DIAGNOSIS scenario: describe a situation where something went wrong (an error, unexpected behavior, a failed outcome), then ask what the team/client MOST LIKELY did wrong to cause it. The wrong options should be plausible-sounding but incorrect explanations for the same observed symptom.';
+        }
+        return 'Emphasize terminology precision, framed as a short scenario rather than a bare definition.';
+    }
+
+    public static String buildQuestionPrompt(
+        String certName, String domain, Integer difficulty, String format,
+        String style, String grounding, List<String> avoidStems, List<CertStudyExamVoice.Example> examples
+    ) {
         Integer numOptions = optionCount(format);
         String formatInstruction;
         if (format == 'single3') {
@@ -261,33 +336,36 @@ public without sharing class CertStudyGenerator {
         } else if (format == '2of4' || format == '2of5' || format == '3of5') {
             Integer k = minCorrect(format);
             formatInstruction = 'This must be a MULTI-select question: EXACTLY ' + numOptions + ' options, EXACTLY ' + k
-                + ' correct answers (graded all-or-nothing); the stem must tell the learner to choose ' + k
-                + '. Not ' + (numOptions - 1) + ', not ' + (numOptions + 1) + ' -- exactly ' + numOptions + ' options.';
+                + ' correct answers (graded all-or-nothing); the stem must end with "Choose ' + k + ' answers."'
+                + ' Not ' + (numOptions - 1) + ', not ' + (numOptions + 1) + ' -- exactly ' + numOptions + ' options.';
         } else {
-            formatInstruction = 'This must be a MULTI-select question: EXACTLY 5 options, EXACTLY 2 or 3 correct answers (graded all-or-nothing). Not 4, not 6 -- exactly 5 options.';
+            formatInstruction = 'This must be a MULTI-select question: EXACTLY 5 options, EXACTLY 2 or 3 correct answers (graded all-or-nothing); the stem must end with "Choose 2 answers." or "Choose 3 answers." to match. Not 4, not 6 -- exactly 5 options.';
         }
         String domainInstruction = String.isNotBlank(domain)
             ? 'Focus specifically on the domain/category: ' + domain + '.'
             : 'Choose an appropriate domain from the grounding content below.';
-
-        String styleInstruction;
-        if (style == 'scenario-general') {
-            styleInstruction = 'Write this as a REALISTIC WORK SCENARIO question: describe a specific situation, request, or problem someone in this role would face, then ask what the correct action/approach is. Do NOT write a plain definition-recall question -- the user should have to apply the concept to the scenario, not just identify a term.';
-        } else if (style == 'scenario-first-action') {
-            styleInstruction = 'Write this as a PRIORITIZATION scenario: describe a specific situation, then ask what the FASTEST or FIRST thing to do is -- not just a correct action in the abstract, but the right first/immediate step among several plausible next steps. The wrong options should be things that are eventually reasonable but wrong AS THE FIRST STEP (wrong order, premature, or address a lower-priority concern first).';
-        } else if (style == 'scenario-root-cause') {
-            styleInstruction = 'Write this as a ROOT-CAUSE DIAGNOSIS scenario: describe a situation where something went wrong (an error, unexpected behavior, a failed outcome), then ask what the team/client MOST LIKELY did wrong to cause it. The wrong options should be plausible-sounding but incorrect explanations for the same observed symptom.';
-        } else {
-            styleInstruction = 'Emphasize terminology precision -- the user has identified terminology as their weakest area.';
-        }
 
         List<String> lines = new List<String>();
         lines.add('You are writing one practice exam question for the Salesforce certification "' + certName + '".');
         lines.add('');
         lines.add(formatInstruction);
         lines.add(domainInstruction);
-        lines.add('Difficulty: ' + difficulty + '/5 (1 = foundational recall, 5 = nuanced/scenario-based). At every difficulty level, wrong options must be genuinely plausible -- not throwaway distractors -- since real exam feedback on this cert found the actual exam options frequently very close together. At difficulty 4-5 specifically, make the options nearly tied: more than one may seem individually defensible, but exactly one is the MOST correct per the exam content, and its option_explanations entry must explain precisely why that one edges out the other close options.');
-        lines.add(styleInstruction);
+        lines.add('Difficulty: ' + difficulty + '/5 (1 = a clear cue and one plainly documented answer, 5 = a subtle cue and options that all work in practice). At every difficulty level, wrong options must be genuinely plausible -- not throwaway distractors -- since real exam feedback on this cert found the actual exam options frequently very close together. At difficulty 4-5 specifically, make the options nearly tied: more than one may seem individually defensible, but exactly one is the MOST correct per the exam content once the stem\'s qualifier and constraints are applied, and its option_explanations entry must explain precisely why that one edges out the other close options.');
+        lines.add(styleInstruction(style));
+        lines.add('');
+        lines.add('=== EXAM VOICE RULES (follow all of them) ===');
+        lines.add(CertStudyExamVoice.rules());
+        lines.add('=== END EXAM VOICE RULES ===');
+        if (examples != null && !examples.isEmpty()) {
+            lines.add('');
+            lines.add('=== STYLE EXAMPLES: copy the phrasing, structure and option style ONLY. Do NOT reuse their topics, situations, facts or answers. In an example an exhibit is shown inside ``` fences; in your JSON it goes in "exhibit" without fences. ===');
+            Integer n = 1;
+            for (CertStudyExamVoice.Example e : examples) {
+                lines.add('');
+                lines.add(CertStudyExamVoice.render(e, n++));
+            }
+            lines.add('=== END STYLE EXAMPLES ===');
+        }
         if (avoidStems != null && !avoidStems.isEmpty()) {
             lines.add('');
             lines.add('Already asked -- cover a DIFFERENT aspect, term, or scenario, not a rephrasing of any of these:');
@@ -296,28 +374,105 @@ public without sharing class CertStudyGenerator {
             }
         }
         lines.add('');
-        lines.add('Four common mistakes to avoid:');
-        lines.add('1. Do NOT make the correct option(s) noticeably longer or more detailed than the wrong ones -- keep every option roughly the same length and level of detail, so length itself is never a clue to the answer.');
+        lines.add('Common mistakes to avoid:');
+        lines.add('1. Do NOT make the correct option(s) noticeably longer or more detailed than the wrong ones. Code rejects a question whose correct option is the longest by more than 5%, so keep every option within about 15% of the same length.');
         lines.add('2. Do NOT restate, list, or describe the answer options within the stem itself -- the stem presents the scenario or question only.');
         lines.add('3. Each option text must be SHORT: a single phrase or at most one sentence, matching real Salesforce exam options. Put all reasoning in option_explanations, never in the option text.');
-        lines.add('4. Keep the stem SHORT -- around 40-60 words (2-3 sentences). Only go longer if a scenario genuinely needs it, and stay well under 100 words.');
-        lines.add('5. Do NOT write mirror-image options: no two options may be the same statement with terms swapped or reversed (e.g. "X defines A; Y builds B" vs "Y defines A; X builds B"). A swapped pair tells a test-savvy reader the answer is one of the two. Each wrong option must be wrong for a DIFFERENT reason (wrong term, wrong scope, wrong product area, wrong sequence).');
+        lines.add('4. Keep the stem within exam-voice rule 1: about 40-110 words, not counting an exhibit.');
+        lines.add('5. Do NOT write mirror-image options: no two options may be the same statement with terms swapped or reversed (e.g. "X defines A; Y builds B" vs "Y defines A; X builds B"). A swapped pair tells a test-savvy reader the answer is one of the two. Each wrong option must be wrong for a DIFFERENT reason (rule 12), except in a single-slot option set (rule 25).');
         lines.add('');
         lines.add('Ground the question in this exam content (do not invent facts outside it):');
         lines.add('---');
         lines.add(grounding);
         lines.add('---');
         lines.add('');
-        lines.add('Respond with ONLY a single JSON object -- no markdown fences, no commentary before or after. Use exactly these keys, all flat arrays of plain strings (no nested objects):');
+        lines.add('Respond with ONLY a single JSON object -- no markdown fences, no commentary before or after. Use exactly these keys, all flat (strings or flat arrays of plain strings, no nested objects):');
         lines.add('{');
-        lines.add('  "stem": "the question text",');
+        lines.add('  "stem": "the question text, without the exhibit",');
+        lines.add('  "exhibit": "' + (style == 'exhibit' ? 'the artifact, 5-25 lines, newlines as \\n' : 'empty string unless the question needs an artifact') + '",');
         lines.add('  "option_keys": [exactly ' + numOptions + ' letters, e.g. "A","B",...],');
         lines.add('  "option_texts": [exactly ' + numOptions + ' option texts, same order as option_keys],');
         lines.add('  "correct": [the key(s) of the correct option(s)],');
-        lines.add('  "option_explanations": [exactly ' + numOptions + ' explanations, same order as option_keys]');
+        lines.add('  "option_explanations": [exactly ' + numOptions + ' explanations, same order as option_keys],');
+        lines.add('  "distractor_types": [exactly ' + numOptions + ' entries, same order as option_keys: "correct" for a correct option, otherwise one of ' + String.join(new List<String>(DISTRACTOR_TYPES), ', ') + '],');
+        lines.add('  "option_pattern": "parallel" or "single-slot",');
+        lines.add('  "read_literally": "one or two sentences naming the cue word(s) in the stem that decide the answer and why the most tempting wrong option loses under a literal reading"');
         lines.add('}');
-        lines.add('option_explanations must have one entry per option: for a correct option explain why it is correct; for each wrong option explain specifically why it is wrong. Each entry is a full, terminology-focused explanation, not a short summary -- it is shown to the user after they answer. Do not begin an explanation with a verdict word like "Correct" or "Incorrect" -- the app adds that label itself.');
+        lines.add('option_explanations must have one entry per option: for a correct option explain why it is correct; for each wrong option explain specifically why it is wrong, and when it would work in practice say so plainly and name the rule it breaks (solution ladder, least privilege, sequence, or a stated constraint). Each entry is a full, terminology-focused explanation, not a short summary -- it is shown to the user after they answer. Do not begin an explanation with a verdict word like "Correct" or "Incorrect" -- the app adds that label itself.');
         return String.join(lines, '\n');
+    }
+
+    /** Second, blind model call (difficulty 4-5): answers the saved question without the key. */
+    public static String buildBlindCheckPrompt(String certName, GeneratedQuestion q) {
+        List<String> lines = new List<String>();
+        lines.add('BLIND REVIEW of one practice question for the Salesforce certification "' + certName + '". You did not write it and you are not told the answer.');
+        lines.add('Answer it the way a well-prepared candidate should on the real exam: read the question literally, apply only the constraints it states, and pick the documented, Salesforce-recommended answer (the simplest tool that fully meets the requirement, the narrowest access, the correct sequence). Do not reward unstated considerations.');
+        lines.add('');
+        lines.add('QUESTION');
+        lines.add(q.stem);
+        lines.add('');
+        for (Integer i = 0; i < q.optionKeys.size(); i++) {
+            lines.add(q.optionKeys[i] + '. ' + q.optionTexts[i]);
+        }
+        lines.add('Choose ' + q.correct.size() + '.');
+        lines.add('');
+        lines.add('Respond with ONLY a single JSON object, no markdown fences:');
+        lines.add('{"answer": [the letter(s) you choose], "deciding_cue": "the word or phrase in the question that decides it, quoted", "workable_options": [letters of every option that would meet the bare requirement in practice, including your answer], "still_tied": true or false, "reason": "one sentence"}');
+        lines.add('still_tied is true ONLY if, after applying the qualifier and constraints in the question (first, fastest, least effort, least privilege, without code, real time, and so on), two or more answers remain equally correct. Several workable options that the qualifier separates is normal on this exam and is NOT a tie.');
+        lines.add('deciding_cue is empty only if nothing in the question separates your answer from the other options.');
+        return String.join(lines, '\n');
+    }
+
+    public static Boolean needsBlindCheck(GeneratedQuestion q) {
+        return q != null && q.difficulty != null && q.difficulty >= BLIND_MIN_DIFFICULTY;
+    }
+
+    /**
+     * Null if the blind answer agrees with the key and the question is not truly ambiguous, else the rejection reason.
+     * An unreadable reply never blocks a question (the check is logged as "unparsed"). Workable distractors are
+     * expected; only (a) a different answer, (b) still tied after the qualifier, or (c) no deciding cue reject.
+     */
+    public static String blindCheckReason(String raw, GeneratedQuestion q) {
+        Map<String, Object> m = parseJsonObject(raw);
+        q.blind = new Map<String, Object>();
+        if (m == null || !(m.get('answer') instanceof List<Object>)) {
+            q.blind.put('verdict', 'unparsed');
+            return null;
+        }
+        List<String> answer = normalizeKeys(asStringList(m.get('answer')));
+        answer.sort();
+        List<String> key = new List<String>(q.correct);
+        key.sort();
+        List<String> workable = normalizeKeys(asStringList(m.get('workable_options')));
+        Object tiedRaw = m.get('still_tied');
+        Boolean tied = (tiedRaw instanceof Boolean && (Boolean) tiedRaw)
+            || (tiedRaw instanceof String && ((String) tiedRaw).trim().equalsIgnoreCase('true'));
+        String cue = cleanText(asString(m.get('deciding_cue')));
+        String why = cleanText(asString(m.get('reason'))).abbreviate(300);
+        q.blind.put('answer', answer);
+        q.blind.put('cue', cue);
+        q.blind.put('workable', workable);
+        q.blind.put('tied', tied);
+        q.blind.put('reason', why);
+        if (TRAP_STYLES.contains(q.style)) {
+            Boolean trap = false;
+            Set<String> correctSet = new Set<String>(q.correct);
+            for (String w : workable) {
+                if (!correctSet.contains(w)) trap = true;
+            }
+            q.blind.put('trap', trap);
+        }
+        String reason = null;
+        if (String.join(answer, ',') != String.join(key, ',')) {
+            reason = 'blind check chose ' + String.join(answer, ', ') + ' but the key is ' + String.join(key, ', ') + ': ' + why;
+        } else if (tied) {
+            reason = 'blind check: still tied after the qualifier: ' + why;
+        } else if (String.isBlank(cue)) {
+            reason = 'blind check: nothing in the stem decides the answer';
+        }
+        q.blind.put('verdict', reason == null ? 'pass' : 'reject');
+        q.blindRejected = reason != null;
+        return reason;
     }
 
     public static String buildOverviewPrompt(String certName, String grounding) {
@@ -355,8 +510,15 @@ public without sharing class CertStudyGenerator {
         List<String> texts = asStringList(m.get('option_texts'));
         List<String> expl = asStringList(m.get('option_explanations'));
         Set<String> rawCorrect = new Set<String>(normalizeKeys(asStringList(m.get('correct'))));
+        List<String> types = asStringList(m.get('distractor_types'));
+        q.readLiterally = cleanText(asString(m.get('read_literally')));
+        String pattern = cleanText(asString(m.get('option_pattern'))).toLowerCase();
+        if (pattern == 'single-slot') q.optionPattern = pattern;
+        String exhibit = cleanExhibit(asString(m.get('exhibit')));
+        if (String.isNotBlank(exhibit) && String.isNotBlank(q.stem)) q.stem = placeExhibit(q.stem, exhibit);
 
         q.rawOptionCount = keys.size();
+        q.typesProvided = types.size() == keys.size() && !keys.isEmpty();
         if (keys.size() != texts.size() || keys.size() > KEY_LETTERS.size()) {
             return q; // count mismatch -> fails structural validation
         }
@@ -382,13 +544,59 @@ public without sharing class CertStudyGenerator {
             q.optionKeys.add(newKey);
             q.optionTexts.add(optText);
             if (isCorrect) q.correct.add(newKey);
+            if (q.typesProvided) q.distractorTypes.put(newKey, types[i].trim().toLowerCase());
             String e = explByKey.containsKey(keys[i]) ? stripVerdict(cleanText(explByKey.get(keys[i]))) : '';
             if (String.isNotBlank(e)) {
                 feedbackParts.add('**' + newKey + '. ' + optText + '** -- ' + (isCorrect ? 'Correct' : 'Incorrect') + ': ' + e);
             }
         }
         q.feedbackMd = String.join(feedbackParts, '\n\n');
+        // After the per-option blocks, so CertStudyController.splitFeedback still matches each option.
+        if (String.isNotBlank(q.readLiterally) && String.isNotBlank(q.feedbackMd)) {
+            q.feedbackMd += '\n\n' + READ_LITERALLY_LABEL + ' ' + q.readLiterally.replace('\n\n', '\n');
+        }
         return q;
+    }
+
+    /** Strips markdown fences and outer blank lines from a model-written exhibit, keeping indentation. */
+    public static String cleanExhibit(String value) {
+        String v = stripArtifacts(value).replace('\r', '').replaceAll('```[A-Za-z]*', '');
+        List<String> lines = v.split('\n', -1);
+        while (!lines.isEmpty() && String.isBlank(lines[0])) lines.remove(0);
+        while (!lines.isEmpty() && String.isBlank(lines[lines.size() - 1])) lines.remove(lines.size() - 1);
+        String out = String.join(lines, '\n');
+        return out.length() > MAX_EXHIBIT_CHARS ? out.substring(0, MAX_EXHIBIT_CHARS) : out;
+    }
+
+    /**
+     * Puts the exhibit in a ``` block just before the stem's question sentence (the sentence holding its
+     * last "?"), so it reads context, exhibit, question. Displays render the fenced block as code.
+     */
+    public static String placeExhibit(String stem, String exhibit) {
+        String s = stem == null ? '' : stem.trim();
+        if (String.isBlank(exhibit) || s.contains('```')) return s;
+        String block = '```\n' + exhibit + '\n```';
+        Integer qm = s.lastIndexOf('?');
+        if (qm < 0) return s + '\n\n' + block;
+        Integer cut = Math.max(s.lastIndexOf('. ', qm), s.lastIndexOf('\n', qm));
+        if (cut < 0) return block + '\n\n' + s;
+        if (s.substring(cut, cut + 1) == '.') cut++;
+        return s.substring(0, cut).trim() + '\n\n' + block + '\n\n' + s.substring(cut).trim();
+    }
+
+    /** The "Read it literally" note from Feedback_MD__c, or null. */
+    public static String readLiterally(String feedback) {
+        if (String.isBlank(feedback)) return null;
+        Integer i = feedback.indexOf(READ_LITERALLY_LABEL);
+        if (i < 0) return null;
+        String rest = feedback.substring(i + READ_LITERALLY_LABEL.length());
+        Integer stop = rest.indexOf('\n\n');
+        return (stop < 0 ? rest : rest.substring(0, stop)).trim();
+    }
+
+    /** Stem with exhibit fences removed, for plain-text surfaces (email). */
+    public static String stemWithoutFences(String stem) {
+        return stem == null ? '' : stem.replaceAll('\n?```\n?', '\n').trim();
     }
 
     /** Applies derived overview fields to cert; returns false if unparseable. */
@@ -457,14 +665,59 @@ public without sharing class CertStudyGenerator {
         return (cSum / cN) / (wSum / wN);
     }
 
-    public static String validityReason(GeneratedQuestion q) {
-        String reason = structuralReason(q);
-        if (reason != null) return reason;
+    /**
+     * Exam-voice checks that make a question unusable even as a fallback: an exhibit question without an
+     * exhibit, and (when the model supplied them) distractor types that are missing, unknown, mark a wrong
+     * option as correct, or repeat (repeats are allowed in a single-slot option set).
+     */
+    public static String qualityReason(GeneratedQuestion q) {
+        if (q.style == 'exhibit' && (q.stem == null || !q.stem.contains('```'))) return 'exhibit style without an exhibit';
+        if (!q.typesProvided) return null;
+        Set<String> correctSet = new Set<String>(q.correct);
+        Set<String> seen = new Set<String>();
+        for (String k : q.optionKeys) {
+            if (correctSet.contains(k)) continue;
+            String t = q.distractorTypes.get(k);
+            if (String.isBlank(t) || t == 'correct') return 'wrong option ' + k + ' is typed as correct or untyped';
+            if (!DISTRACTOR_TYPES.contains(t)) return 'unknown distractor type: ' + t.abbreviate(40);
+            if (q.optionPattern != 'single-slot' && seen.contains(t)) return 'two wrong options share the distractor type ' + t;
+            seen.add(t);
+        }
+        return null;
+    }
+
+    /** Null, or why option lengths give the answer away. */
+    public static String lengthReason(GeneratedQuestion q) {
         Decimal ratio = lengthBiasRatio(q);
         if (ratio != null && ratio > LENGTH_BIAS_MARGIN) {
             return 'length bias: correct options ' + ratio.setScale(2) + 'x longer than wrong ones';
         }
+        if (q.correct.size() == 1) {
+            Integer correctLen = 0;
+            Integer longestWrong = 0;
+            for (Integer i = 0; i < q.optionKeys.size(); i++) {
+                Integer len = q.optionTexts[i].length();
+                if (q.optionKeys[i] == q.correct[0]) correctLen = len;
+                else longestWrong = Math.max(longestWrong, len);
+            }
+            if (longestWrong > 0 && correctLen > longestWrong * LONGEST_OPTION_MARGIN) {
+                return 'length bias: correct option is the longest (' + correctLen + ' vs ' + longestWrong + ' chars)';
+            }
+        }
         return null;
+    }
+
+    public static String validityReason(GeneratedQuestion q) {
+        String reason = structuralReason(q);
+        if (reason != null) return reason;
+        reason = qualityReason(q);
+        if (reason != null) return reason;
+        return lengthReason(q);
+    }
+
+    /** Safe to keep as the least-biased fallback: everything passes except option length. */
+    public static Boolean fallbackEligible(GeneratedQuestion q) {
+        return q != null && structuralReason(q) == null && qualityReason(q) == null && !q.blindRejected;
     }
 
     public static Boolean hasDuplicateSentence(String value) {
@@ -494,8 +747,23 @@ public without sharing class CertStudyGenerator {
             Options_JSON__c = JSON.serialize(options),
             Correct_JSON__c = JSON.serialize(q.correct),
             Feedback_MD__c = q.feedbackMd.abbreviate(131072),
+            Generation_Meta_JSON__c = JSON.serialize(meta(q)).abbreviate(32768),
             Status__c = 'Ready'
         );
+    }
+
+    /** Admin review data saved with each generated question. */
+    public static Map<String, Object> meta(GeneratedQuestion q) {
+        Map<String, Object> m = new Map<String, Object>{
+            'rules' => CertStudyExamVoice.rulesVersion(),
+            'option_pattern' => q.optionPattern,
+            'examples' => q.exampleNames,
+            'has_exhibit' => q.stem != null && q.stem.contains('```'),
+            'has_read_literally' => String.isNotBlank(q.readLiterally)
+        };
+        if (q.typesProvided) m.put('distractor_types', q.distractorTypes);
+        m.put('blind', q.blind == null ? (Object) new Map<String, Object>{ 'verdict' => 'not run' } : (Object) q.blind);
+        return m;
     }
 
     // ----------------------------------------------------------------- helpers

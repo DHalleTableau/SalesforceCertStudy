@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>B03 Master Detail</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Ursa Major Solar tracks solar panel installations in a custom object called Installation__c. Each installation belongs to one account, installations must be deleted when their account is deleted, and installation security must follow the parent account.
+Which relationship type should the app builder create between Installation__c and Account?
++ Master-detail relationship with Account as the master
+- Lookup relationship with Delete this record also selected
+- Many-to-many relationship that uses a junction object
+- Hierarchical relationship that points to the Account object
+Why: "security must follow the parent" is only true of master-detail. A cascading lookup deletes children but does not inherit sharing, and hierarchical relationships exist only on User.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">by-the-book</value>
+    </values>
+</CustomMetadata>

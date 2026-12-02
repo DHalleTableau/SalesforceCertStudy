@@ -285,8 +285,11 @@ public without sharing class CertStudyPoolJob implements Queueable, Database.All
             if (String.isNotBlank(q.Stem__c)) avoidStems.add(q.Stem__c);
         }
 
+        List<CertStudyExamVoice.Example> examples = CertStudyExamVoice.pick(
+            CertStudyGenerator.optionCount(format), style, CertStudyExamVoice.EXAMPLES_PER_PROMPT
+        );
         String prompt = CertStudyGenerator.buildQuestionPrompt(
-            cert.Name, domain, difficulty, format, style, grounding, avoidStems
+            cert.Name, domain, difficulty, format, style, grounding, avoidStems, examples
         );
 
         CertStudyGenerator.GeneratedQuestion candidate = null;
@@ -294,10 +297,21 @@ public without sharing class CertStudyPoolJob implements Queueable, Database.All
         try {
             String raw = CertStudyLlm.get().generate(prompt);
             candidate = CertStudyGenerator.parseQuestion(raw, format, difficulty, domain, style);
+            candidate.exampleNames = CertStudyExamVoice.names(examples);
             reason = CertStudyGenerator.validityReason(candidate);
         } catch (Exception e) {
             reason = 'model call failed: ' + e.getMessage();
             modelFailed = true;
+        }
+        // Difficulty 4-5: a blind second call must agree with the key and find a deciding cue. A failed or
+        // unreadable check never blocks the question; workable distractors are expected, not a tie.
+        if (reason == null && CertStudyGenerator.needsBlindCheck(candidate)) {
+            try {
+                String check = CertStudyLlm.get().generate(CertStudyGenerator.buildBlindCheckPrompt(cert.Name, candidate));
+                reason = CertStudyGenerator.blindCheckReason(check, candidate);
+            } catch (Exception e) {
+                candidate.blind = new Map<String, Object>{ 'verdict' => 'error', 'reason' => String.valueOf(e.getMessage()).abbreviate(200) };
+            }
         }
 
         CertStudyGenerator.GeneratedQuestion toInsert = null;
@@ -306,8 +320,8 @@ public without sharing class CertStudyPoolJob implements Queueable, Database.All
         } else {
             attempt++;
             cert.Last_Generation_Error__c = (DateTime.now().format() + ' attempt ' + attempt + '/' + MAX_ATTEMPTS + ' rejected: ' + reason).abbreviate(32000);
-            // Only "structurally fine but length-biased" is safe as a fallback.
-            if (candidate != null && CertStudyGenerator.structuralReason(candidate) == null) {
+            // Only "fine except option length" is safe as a fallback (never a blind-check rejection).
+            if (CertStudyGenerator.fallbackEligible(candidate)) {
                 Decimal ratio = CertStudyGenerator.lengthBiasRatio(candidate);
                 if (ratio != null && (fallback == null || ratio < fallbackRatio)) {
                     fallback = candidate;

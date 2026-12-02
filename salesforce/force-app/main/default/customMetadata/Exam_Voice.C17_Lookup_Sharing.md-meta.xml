@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>C17 Lookup Sharing</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Northern Trail Outfitters has a private sharing model for a custom Project object. Projects relate to accounts through a lookup relationship. Account managers can access all accounts in their territories.
+An account manager cannot see a project linked to an account they can access. The administrator has confirmed that the manager has Read access to the Project object.
+What explains this behavior?
++ Lookup relationships do not extend account access to children.
+- Lookup relationships pass account access only to record owners.
+- Lookup relationships require a sharing set for internal users.
+Why: Only master-detail children inherit the parent's sharing. Sharing sets are for Experience Cloud users, and object Read access alone never grants record access.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">root-cause</value>
+    </values>
+</CustomMetadata>

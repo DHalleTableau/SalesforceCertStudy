@@ -43,8 +43,8 @@ const POLL_MS = 4000;
 const MAX_POLLS = 90; // ~6 minutes
 
 // Shown in the banner/footer. Bump APP_VERSION and APP_RELEASED on each release.
-const APP_VERSION = 'v0.15.0';
-const APP_RELEASED = 'Nov 30, 2026'; // set the exact date when v0.14.0 is published
+const APP_VERSION = 'v0.16.0';
+const APP_RELEASED = 'Dec 2026'; // set the exact date when v0.16.0 is published
 const OWNER_NAME = 'Daniel Halle';
 const OWNER_EMAIL = 'daniel.halle@salesforce.com';
 
@@ -1053,6 +1053,44 @@ export default class CertStudy extends LightningElement {
         return this.isMulti ? `Choose ${this.question.chooseCount}.` : 'Choose 1.';
     }
 
+    // Stems may hold a code/config exhibit in ``` fences (v0.16.0); render it as a monospace block.
+    stemParts(stem) {
+        const parts = [];
+        const re = /```[A-Za-z]*\n?([\s\S]*?)\n?```/g;
+        const text = stem || '';
+        let last = 0;
+        let m;
+        let i = 0;
+        while ((m = re.exec(text)) !== null) {
+            const before = text.slice(last, m.index).trim();
+            if (before) parts.push({ key: 's' + i++, text: before, isCode: false, cls: 'stem' });
+            parts.push({ key: 's' + i++, text: m[1], isCode: true, cls: 'exhibit' });
+            last = re.lastIndex;
+        }
+        const rest = text.slice(last).trim();
+        if (rest) parts.push({ key: 's' + i++, text: rest, isCode: false, cls: 'stem' });
+        return parts;
+    }
+
+    // Missed-question lists: summary line without the exhibit, exhibit shown inside the details.
+    mapMissed(list) {
+        return (list || []).map((m, i) => {
+            const parts = this.stemParts(m.stem);
+            const code = parts.find((p) => p.isCode);
+            return {
+                ...m,
+                key: 'm' + i,
+                stemTitle: parts.filter((p) => !p.isCode).map((p) => p.text).join(' '),
+                exhibit: code ? code.text : '',
+                feedbackBlocks: this.splitBlocks(m.feedback)
+            };
+        });
+    }
+
+    get questionStemParts() {
+        return this.stemParts(this.question ? this.question.stem : '');
+    }
+
     get questionOptions() {
         return (this.question ? this.question.options : []).map((o) => ({
             ...o,
@@ -1197,7 +1235,7 @@ export default class CertStudy extends LightningElement {
                 barStyle: `width:${d.answered ? d.pct : 0}%`
             })),
             recommendations: (r.recommendations || []).map((t, i) => ({ key: 'r' + i, text: t })),
-            missed: (r.missed || []).map((m, i) => ({ ...m, key: 'm' + i, feedbackBlocks: this.splitBlocks(m.feedback) })),
+            missed: this.mapMissed(r.missed),
             studyLinks: this.mapLinks(r.studyLinks)
         };
         this.view = 'testResult';
@@ -1334,6 +1372,14 @@ export default class CertStudy extends LightningElement {
         return this.grade && this.grade.question ? this.grade.question.stem : '';
     }
 
+    get gradedStemParts() {
+        return this.stemParts(this.gradedStem);
+    }
+
+    get gradedReadLiterally() {
+        return this.grade && this.grade.question ? this.grade.question.readLiterally : '';
+    }
+
     get gradedMeta() {
         const q = this.grade && this.grade.question;
         if (!q) return '';
@@ -1420,7 +1466,7 @@ export default class CertStudy extends LightningElement {
             const s = await getSummary({ endSession: end });
             this.summary = {
                 ...s,
-                missed: (s.missed || []).map((m, i) => ({ ...m, key: 'm' + i, feedbackBlocks: this.splitBlocks(m.feedback) })),
+                missed: this.mapMissed(s.missed),
                 areas: (s.areas || []).map((a, i) => ({ ...a, key: 'a' + i, barStyle: `width:${a.pct}%` })),
                 studyLinks: this.mapLinks(s.studyLinks)
             };
@@ -1601,7 +1647,7 @@ export default class CertStudy extends LightningElement {
                 this.summary = {
                     ...s,
                     sessionActive: false,
-                    missed: (s.missed || []).map((m, i) => ({ ...m, key: 'm' + i, feedbackBlocks: this.splitBlocks(m.feedback) })),
+                    missed: this.mapMissed(s.missed),
                     areas: (s.areas || []).map((a, i) => ({ ...a, key: 'a' + i, barStyle: `width:${a.pct}%` })),
                 studyLinks: this.mapLinks(s.studyLinks)
                 };

@@ -27,7 +27,7 @@ const AREA_RULES = [
     ],
     // Word boundaries: plain /sales/ would also match "Salesforce".
     ['Sales & Service', /\bsales\b|\bservice\b|contact center|field service/i],
-    ['Agentforce & AI', /agentforce/i],
+    ['Agentforce & AI', /agentforce|aiforce/i],
     [
         'Platform',
         /platform|application architect|system architect|technical architect|heroku|javascript|omnistudio|business analyst|experience cloud|process automation/i

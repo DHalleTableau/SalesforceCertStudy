@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>X03 Validation Formula Exhibit</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">An administrator at Universal Containers is creating the validation rule shown in the exhibit. Loss_Reason__c is a picklist field.
+```
+Rule Name: Require_Loss_Reason
+Error Condition Formula:
+  AND(
+    ISPICKVAL(StageName, "Closed Lost"),
+    ISBLANK(Loss_Reason__c)
+  )
+Error Message: Enter a loss reason.
+```
+The rule cannot be saved because of a formula error.
+What should the administrator change?
++ Replace ISBLANK(Loss_Reason__c) with ISPICKVAL(Loss_Reason__c, "").
+- Replace ISPICKVAL(StageName, "Closed Lost") with StageName = "Closed Lost".
+- Replace ISBLANK(Loss_Reason__c) with ISNULL(Loss_Reason__c).
+- Replace the AND function with an OR function in the formula.
+Why: Picklist fields are not supported in ISBLANK or ISNULL and cannot be compared with =. ISPICKVAL with an empty string (or TEXT) is the supported check, and OR changes the logic.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">exhibit</value>
+    </values>
+</CustomMetadata>

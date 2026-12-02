@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Generation_Meta_JSON__c</fullName>
+    <description>Admin review data from generation (v0.16.0+): distractor type per option, option pattern, examples used, blind-check result and the expert-trap signal. Never shown to learners.</description>
+    <externalId>false</externalId>
+    <label>Generation Meta JSON</label>
+    <length>32768</length>
+    <type>LongTextArea</type>
+    <visibleLines>5</visibleLines>
+</CustomField>

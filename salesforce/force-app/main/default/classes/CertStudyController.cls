@@ -38,6 +38,8 @@ public with sharing class CertStudyController {
         @AuraEnabled public String stem;
         @AuraEnabled public List<OptionView> options = new List<OptionView>();
         @AuraEnabled public Integer chooseCount;
+        /** After answering only: the "Read it literally" note (v0.16.0 questions). */
+        @AuraEnabled public String readLiterally;
     }
 
     public class CertOverview {
@@ -1246,6 +1248,7 @@ public with sharing class CertStudyController {
         List<String> correct = CertStudyService.correctKeys(q);
         v.chooseCount = correct.size();
         Map<String, String> explanations = revealAnswers ? splitFeedback(q.Feedback_MD__c) : new Map<String, String>();
+        if (revealAnswers) v.readLiterally = CertStudyGenerator.readLiterally(q.Feedback_MD__c);
         Set<String> correctSet = new Set<String>(correct);
         for (Map<String, String> o : CertStudyService.options(q)) {
             OptionView ov = new OptionView();

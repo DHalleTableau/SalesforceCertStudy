@@ -4,6 +4,33 @@
     white-space: pre-wrap;
 }
 
+.exhibit {
+    margin: 0.5rem 0 0.75rem;
+    padding: 0.75rem 1rem;
+    font-family: Menlo, Consolas, 'Courier New', monospace;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    white-space: pre;
+    overflow-x: auto;
+    background: #f3f3f3;
+    border: 1px solid #dddbda;
+    border-radius: 0.25rem;
+}
+
+.read-literally {
+    padding: 0.5rem 0.75rem;
+    border-left: 4px solid #dd7a01;
+    background: #fef5e8;
+    border-radius: 0.25rem;
+}
+
+.read-literally-title {
+    font-weight: 700;
+    font-size: 0.8125rem;
+    color: #8c4b02;
+    margin-bottom: 0.125rem;
+}
+
 .option {
     display: flex;
     align-items: flex-start;

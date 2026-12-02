@@ -6,6 +6,9 @@ private class CertStudyTest {
         public Boolean fail = false;
         public Boolean biased = false;
         public Integer calls = 0;
+        /** Blind-check reply: null = an unreadable reply, 'agree' = picks the key, 'disagree', 'tied'. */
+        public String blindMode;
+        public Integer blindCalls = 0;
         public String generate(String prompt) {
             calls++;
             if (fail) throw new FakeException('boom');
@@ -13,12 +16,27 @@ private class CertStudyTest {
                 return '{"duration_min":105,"num_questions":60,"passing_score":73,'
                     + '"domain_names":["Prompting","Agents"],"domain_weights":[40,60]}';
             }
+            if (prompt.startsWith('BLIND REVIEW')) {
+                blindCalls++;
+                if (blindMode == null) return 'I am not sure.';
+                // The fake question's correct option text is always "Option text A".
+                Matcher mt = Pattern.compile('(?m)^([A-E])\\. Option text A$').matcher(prompt);
+                String key = mt.find() ? mt.group(1) : 'A';
+                String other = key == 'A' ? 'B' : 'A';
+                String answer = blindMode == 'disagree' ? other : key;
+                return '{"answer":["' + answer + '"],"deciding_cue":"first","workable_options":["' + key + '","' + other + '"],'
+                    + '"still_tied":' + (blindMode == 'tied') + ',"reason":"fake"}';
+            }
             Integer n = prompt.contains('MULTI-select') ? 5 : (prompt.contains('EXACTLY 3 options') ? 3 : 4);
-            return questionJson(n, biased);
+            return questionJson(n, biased, prompt.contains('EXHIBIT question'));
         }
     }
 
     private static String questionJson(Integer n, Boolean biased) {
+        return questionJson(n, biased, false);
+    }
+
+    private static String questionJson(Integer n, Boolean biased, Boolean withExhibit) {
         Boolean multi = n == 5;
         List<String> keys = new List<String>{ 'A', 'B', 'C', 'D', 'E' };
         while (keys.size() > n) keys.remove(keys.size() - 1);
@@ -36,6 +54,7 @@ private class CertStudyTest {
             'correct' => multi ? new List<String>{ 'A', 'B' } : new List<String>{ 'A' },
             'option_explanations' => expl
         };
+        if (withExhibit) m.put('exhibit', 'Topic: Orders\n    Scope: order status only');
         return 'Sure:\n```json\n' + JSON.serialize(m) + '\n```';
     }
 
@@ -462,8 +481,8 @@ private class CertStudyTest {
         Assert.areEqual('single', CertStudyGenerator.nextFormat(1));
         Assert.areEqual('multi', CertStudyGenerator.nextFormat(9));
         Assert.isTrue(CertStudyGenerator.buildQuestionPrompt('X', null, 1, 'single3', 'terminology', 'g', null).contains('EXACTLY 3 options'));
-        Assert.areEqual('scenario-first-action', CertStudyGenerator.nextStyle(6));
-        Assert.areEqual('scenario-root-cause', CertStudyGenerator.nextStyle(7));
+        Assert.areEqual('exhibit', CertStudyGenerator.nextStyle(6));
+        Assert.areEqual('troubleshoot', CertStudyGenerator.nextStyle(7));
         Assert.areEqual(5, CertStudyGenerator.nextDifficulty(4));
         List<String> seq = CertStudyGenerator.weightedDomainSequence(
             toMaps('[{"name":"Big","weight_pct":75},{"name":"Small","weight_pct":25}]'), 20
@@ -1209,4 +1228,166 @@ private class CertStudyTest {
             'generated for the session minimum despite a full easy pool'
         );
     }
+
+    // ------------------------------------------------- v0.16.0 exam realism
+
+    private static CertStudyGenerator.GeneratedQuestion threeOption(List<String> texts, List<String> types, String pattern) {
+        Map<String, Object> m = new Map<String, Object>{
+            'stem' => 'Cloud Kicks has a private sharing model. What should the administrator check first?',
+            'option_keys' => new List<String>{ 'A', 'B', 'C' },
+            'option_texts' => texts,
+            'correct' => new List<String>{ 'A' },
+            'option_explanations' => new List<String>{
+                'Explanation for option A that is long enough to pass the minimum feedback length check.',
+                'Explanation for option B that is long enough to pass the minimum feedback length check.',
+                'Explanation for option C that is long enough to pass the minimum feedback length check.'
+            }
+        };
+        if (types != null) m.put('distractor_types', types);
+        if (pattern != null) m.put('option_pattern', pattern);
+        return CertStudyGenerator.parseQuestion(JSON.serialize(m), 'single3', 2, 'Agents', 'troubleshoot');
+    }
+
+    @IsTest
+    static void realismStyleCycleAndPrompt() {
+        Assert.areEqual('exhibit', CertStudyGenerator.nextStyle(0));
+        Assert.areEqual('by-the-book', CertStudyGenerator.nextStyle(1));
+        Assert.areEqual('key-consideration', CertStudyGenerator.nextStyle(9));
+        Assert.areEqual('by-the-book', CertStudyGenerator.nextStyle(10), 'the cycle shifts by one every 10 questions');
+        Integer exhibits = 0;
+        for (Integer i = 0; i < 10; i++) if (CertStudyGenerator.nextStyle(i) == 'exhibit') exhibits++;
+        Assert.areEqual(3, exhibits, '3 in 10 questions carry an exhibit');
+
+        CertStudyExamVoice.rulesOverride = 'RULE ONE: write like the exam.';
+        CertStudyExamVoice.Example ex = CertStudyExamVoice.parse(
+            'Stem line one.\n```\n- not an option\n+ not an option either\n```\nWhat should the administrator do?\n'
+            + '+ Right answer\n- Wrong answer one\n- Wrong answer two\nWhy: the cue decides it.'
+        );
+        Assert.isTrue(ex.stem.contains('- not an option'), 'lines inside the exhibit fence stay in the stem');
+        Assert.areEqual(1, ex.correct.size());
+        Assert.areEqual(2, ex.wrong.size());
+        ex.name = 'T1';
+        ex.style = 'troubleshoot';
+        ex.optionCount = 3;
+        CertStudyExamVoice.examplesOverride = new List<CertStudyExamVoice.Example>{ ex };
+        Assert.areEqual(new List<String>{ 'T1' }, CertStudyExamVoice.names(CertStudyExamVoice.pick(3, 'troubleshoot', 2)));
+
+        String prompt = CertStudyGenerator.buildQuestionPrompt('Agentforce Specialist', 'Agents', 4, 'single3', 'exhibit', 'g', new List<String>());
+        Assert.isTrue(prompt.contains('RULE ONE: write like the exam.'), 'rules are inserted');
+        Assert.isTrue(prompt.contains('STYLE EXAMPLES') && prompt.contains('Right answer') && prompt.contains('Correct: '));
+        Assert.isTrue(prompt.contains('EXHIBIT question') && prompt.contains('"exhibit"'));
+        Assert.isTrue(prompt.contains('distractor_types') && prompt.contains('read_literally') && prompt.contains('option_pattern'));
+        Assert.isNull(CertStudyExamVoice.parse('no options here'), 'an example needs options');
+        Assert.areEqual('override', CertStudyExamVoice.rulesVersion());
+    }
+
+    @IsTest
+    static void deployedExamVoiceRecordsLoad() {
+        // Reads the deployed Exam_Voice__mdt records (or the fallback when none exist).
+        Assert.isTrue(String.isNotBlank(CertStudyExamVoice.rules()));
+        Assert.isNotNull(CertStudyExamVoice.rulesVersion());
+        for (CertStudyExamVoice.Example e : CertStudyExamVoice.examples()) {
+            Assert.isTrue(String.isNotBlank(e.stem) && !e.correct.isEmpty() && !e.wrong.isEmpty(), e.name);
+        }
+    }
+
+    @IsTest
+    static void exhibitPlacementAndReadLiterally() {
+        Map<String, Object> m = (Map<String, Object>) JSON.deserializeUntyped(questionJson(3, false, true).substringBetween('```json\n', '\n```'));
+        m.put('stem', 'Coral Cloud Resorts configured the topic shown in the exhibit. What should the Agentforce specialist change?');
+        m.put('read_literally', '"shown in the exhibit" plus "change" points at the description.');
+        CertStudyGenerator.GeneratedQuestion q = CertStudyGenerator.parseQuestion(JSON.serialize(m), 'single3', 2, 'Agents', 'exhibit');
+        Assert.isNull(CertStudyGenerator.validityReason(q), 'exhibit question with a note is valid');
+        Assert.isTrue(q.stem.startsWith('Coral Cloud Resorts configured the topic shown in the exhibit.\n\n```\nTopic: Orders\n    Scope'), q.stem);
+        Assert.isTrue(q.stem.endsWith('```\n\nWhat should the Agentforce specialist change?'), q.stem);
+        Assert.areEqual('"shown in the exhibit" plus "change" points at the description.', CertStudyGenerator.readLiterally(q.feedbackMd));
+        Assert.areEqual(3, CertStudyController.splitFeedback(q.feedbackMd).size(), 'option explanations still split after the note');
+        Assert.isFalse(CertStudyGenerator.stemWithoutFences(q.stem).contains('```'));
+
+        Question__c rec = CertStudyGenerator.toRecord(q, certId('AI-201'));
+        Map<String, Object> meta = (Map<String, Object>) JSON.deserializeUntyped(rec.Generation_Meta_JSON__c);
+        Assert.areEqual(true, meta.get('has_exhibit'));
+        Assert.areEqual('not run', ((Map<String, Object>) meta.get('blind')).get('verdict'));
+
+        CertStudyGenerator.GeneratedQuestion noExhibit = CertStudyGenerator.parseQuestion(questionJson(3, false), 'single3', 2, 'Agents', 'exhibit');
+        Assert.areEqual('exhibit style without an exhibit', CertStudyGenerator.validityReason(noExhibit));
+        Assert.isFalse(CertStudyGenerator.fallbackEligible(noExhibit));
+        Assert.areEqual('Only context.\n\n```\nX\n```', CertStudyGenerator.placeExhibit('Only context.', 'X'));
+        Assert.areEqual('code line', CertStudyGenerator.cleanExhibit('\n```apex\ncode line\n```\n'));
+    }
+
+    @IsTest
+    static void distractorTypesAndLongestOption() {
+        List<String> even = new List<String>{ 'Review the object access', 'Review the field permission', 'Review the record sharing' };
+        Assert.isNull(CertStudyGenerator.validityReason(threeOption(even, null, null)), 'missing types are tolerated');
+        Assert.isNull(CertStudyGenerator.validityReason(threeOption(even, new List<String>{ 'correct', 'expert', 'code' }, null)));
+        Assert.isTrue(CertStudyGenerator.validityReason(threeOption(even, new List<String>{ 'correct', 'code', 'code' }, null)).contains('share the distractor type'));
+        Assert.isNull(CertStudyGenerator.validityReason(threeOption(even, new List<String>{ 'correct', 'code', 'code' }, 'single-slot')), 'single-slot sets may repeat types');
+        Assert.isTrue(CertStudyGenerator.validityReason(threeOption(even, new List<String>{ 'correct', 'nonsense', 'code' }, null)).contains('unknown distractor type'));
+        Assert.isTrue(CertStudyGenerator.validityReason(threeOption(even, new List<String>{ 'correct', 'correct', 'code' }, null)).contains('typed as correct'));
+
+        List<String> longest = new List<String>{ 'Review the field-level security permission', 'Review the record sharing rules', 'Review the object access' };
+        String reason = CertStudyGenerator.validityReason(threeOption(longest, null, null));
+        Assert.isTrue(reason != null && reason.startsWith('length bias'), reason);
+        Assert.isTrue(CertStudyGenerator.fallbackEligible(threeOption(longest, null, null)), 'length-only problems stay fallback-eligible');
+    }
+
+    @IsTest
+    static void blindCheckOutcomes() {
+        List<String> even = new List<String>{ 'Review the object access', 'Review the field permission', 'Review the record sharing' };
+        CertStudyGenerator.GeneratedQuestion q = threeOption(even, null, null);
+        String key = q.correct[0];
+        String other = key == 'A' ? 'B' : 'A';
+        Assert.isTrue(CertStudyGenerator.buildBlindCheckPrompt('Cert', q).startsWith('BLIND REVIEW'));
+        Assert.isFalse(CertStudyGenerator.buildBlindCheckPrompt('Cert', q).contains('Correct:'), 'the key is never sent');
+
+        String agree = '{"answer":["' + key + '"],"deciding_cue":"first","workable_options":["' + key + '","' + other + '"],"still_tied":false,"reason":"r"}';
+        Assert.isNull(CertStudyGenerator.blindCheckReason(agree, q), 'workable distractors are expected, not a tie');
+        Assert.areEqual('pass', q.blind.get('verdict'));
+        Assert.areEqual(true, q.blind.get('trap'), 'troubleshoot question has a workable wrong option');
+
+        String differ = '{"answer":["' + other + '"],"deciding_cue":"first","workable_options":[],"still_tied":false,"reason":"r"}';
+        Assert.isTrue(CertStudyGenerator.blindCheckReason(differ, q).startsWith('blind check chose'));
+        Assert.isTrue(q.blindRejected);
+        Assert.isFalse(CertStudyGenerator.fallbackEligible(q), 'a blind-check rejection is never a fallback');
+
+        String tied = '{"answer":["' + key + '"],"deciding_cue":"first","workable_options":[],"still_tied":"true","reason":"r"}';
+        Assert.isTrue(CertStudyGenerator.blindCheckReason(tied, q).contains('still tied'));
+        String noCue = '{"answer":["' + key + '"],"deciding_cue":"","workable_options":[],"still_tied":false,"reason":"r"}';
+        Assert.isTrue(CertStudyGenerator.blindCheckReason(noCue, q).contains('nothing in the stem'));
+
+        CertStudyGenerator.GeneratedQuestion q2 = threeOption(even, null, null);
+        Assert.isNull(CertStudyGenerator.blindCheckReason('not json', q2), 'an unreadable check never blocks a question');
+        Assert.areEqual('unparsed', q2.blind.get('verdict'));
+        q2.difficulty = 3;
+        Assert.isFalse(CertStudyGenerator.needsBlindCheck(q2));
+        q2.difficulty = 4;
+        Assert.isTrue(CertStudyGenerator.needsBlindCheck(q2));
+    }
+
+    @IsTest
+    static void poolJobBlindChecksHardQuestions() {
+        FakeLlm fake = new FakeLlm();
+        fake.blindMode = 'disagree';
+        CertStudyLlm.instance = fake;
+        markOverviewDone('AI-201');
+        activeSession('AI-201');
+        addReady('AI-201', 3, 'single3'); // the 4th generated question is difficulty 4
+        CertStudyPoolJob job = new CertStudyPoolJob(certId('AI-201'));
+        Cert__c c = cert('AI-201');
+        job.runOnce(c);
+        Assert.areEqual(1, fake.blindCalls);
+        Assert.areEqual(3, [SELECT COUNT() FROM Question__c], 'a disagreeing blind check rejects the question');
+        Assert.isTrue(c.Last_Generation_Error__c.contains('blind check chose'), c.Last_Generation_Error__c);
+
+        fake.blindMode = 'agree';
+        job.runOnce(c);
+        Question__c q = [SELECT Difficulty__c, Style__c, Stem__c, Generation_Meta_JSON__c FROM Question__c WHERE Difficulty__c = 4 LIMIT 1];
+        Assert.areEqual(4, q.Difficulty__c);
+        Assert.areEqual('exhibit', q.Style__c);
+        Assert.isTrue(q.Stem__c.contains('```'), 'exhibit stored in the stem');
+        Map<String, Object> meta = (Map<String, Object>) JSON.deserializeUntyped(q.Generation_Meta_JSON__c);
+        Assert.areEqual('pass', ((Map<String, Object>) meta.get('blind')).get('verdict'));
+    }
 }
+

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>B01 View All</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Sales representatives at Universal Containers report that they can view all opportunity records in the org, even though the organization-wide default for opportunities is Private. The administrator has confirmed that no sharing rules exist for opportunities.
+What is the most likely cause of this issue?
++ The representatives have View All on Opportunity in their profile.
+- Grant Access Using Hierarchies is enabled for opportunities.
+- The opportunities are owned by a queue the representatives join.
+- Field-level security is visible for all opportunity fields.
+Why: View All bypasses sharing entirely. Hierarchy access only flows upward, opportunities cannot be owned by queues, and field-level security never grants record access.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">root-cause</value>
+    </values>
+</CustomMetadata>

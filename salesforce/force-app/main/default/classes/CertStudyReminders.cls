@@ -238,7 +238,7 @@ public without sharing class CertStudyReminders implements Schedulable, Database
         Sample s = new Sample();
         s.certName = cert.Name;
         s.section = q.Domain__c;
-        s.stem = q.Stem__c;
+        s.stem = CertStudyGenerator.stemWithoutFences(q.Stem__c);
         Map<String, String> texts = new Map<String, String>();
         try {
             for (Object o : (List<Object>) JSON.deserializeUntyped(q.Options_JSON__c)) {
@@ -345,7 +345,7 @@ public without sharing class CertStudyReminders implements Schedulable, Database
             h.add('<div style="border-left:3px solid #0176d3;padding:6px 12px;margin:14px 0;background:#f3f9ff">');
             h.add('<div style="color:#555;font-size:12px">Try this one: ' + esc(s.certName)
                 + (String.isBlank(s.section) ? '' : ' · ' + esc(s.section)) + '</div>');
-            h.add('<div style="margin:6px 0;font-weight:bold">' + esc(s.stem) + '</div>');
+            h.add('<div style="margin:6px 0;font-weight:bold;white-space:pre-wrap">' + esc(s.stem) + '</div>');
             for (String o : s.options) h.add('<div>' + esc(o) + '</div>');
             h.add('<div style="color:#888;font-size:11px;margin-top:10px">Answer: ' + esc(s.answer) + '</div>');
             h.add('</div>');

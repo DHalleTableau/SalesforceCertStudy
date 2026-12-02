@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>C21 FLS Contrast</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Cloud Kicks created a permission set that grants Read and Edit on a custom Inventory object and assigned it to five warehouse employees.
+One employee can view inventory records but cannot update the Quantity field. The other employees can update it, and the affected employee can edit other fields on the same record.
+What should the administrator review first?
++ The field-level security the employee has on Quantity.
+- The record sharing the employee has on inventory records.
+- The object permissions the employee has on Inventory.
+Why: Editing other fields on the same record rules out sharing and object permissions, leaving field-level security on that one field.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">troubleshoot</value>
+    </values>
+</CustomMetadata>

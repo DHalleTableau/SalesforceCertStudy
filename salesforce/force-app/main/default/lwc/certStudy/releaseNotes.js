@@ -14,6 +14,16 @@ export const UPCOMING = [
 
 export const RELEASES = [
     {
+        version: 'v0.16.0',
+        date: 'Dec 2026',
+        items: [
+            'Questions written like the real exam: new questions follow the phrasing, structure and answer style of Salesforce certification exams (a company scenario, what has already been checked, and a standard question such as "What should the administrator check first?"), with every wrong answer a real feature that fails for a specific reason.',
+            'More code and configuration questions: about 3 in 10 new questions include an exhibit to read, such as Apex, a formula, a permission table, a prompt template or agent topic settings, shown in a code block.',
+            'Read it literally: after you answer, a highlighted note names the words in the question that decide the answer, and why the tempting "what I would really build" option loses on the exam.',
+            'Harder questions are double-checked before you see them, so the toughest ones are close calls with one defensible answer, not ambiguous ones. Older questions are being replaced with the new style.'
+        ]
+    },
+    {
         version: 'v0.15.0',
         date: 'Nov 30, 2026',
         items: [

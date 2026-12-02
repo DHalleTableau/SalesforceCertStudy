@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>B07 External Objects</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Universal Containers uses an ERP system as the system of record for more than 50 million historical invoices. Sales users need to see a customer's recent invoices on the account page in real time without storing invoices in Salesforce.
+Which solution should the technical architect recommend?
++ Salesforce Connect with external objects using an OData adapter
+- Bulk API 2.0 batch synchronization run on a nightly schedule
+- Platform events published by the ERP system for each invoice
+- REST API upserts of invoice records sent from the ERP system
+Why: "real time" plus "without storing" rules out every option that copies data into Salesforce. External objects read the data in place.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">by-the-book</value>
+    </values>
+</CustomMetadata>

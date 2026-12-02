@@ -234,7 +234,11 @@
             <!-- question -->
             <template lwc:if={isQuestion}>
                 <div class="slds-text-title slds-m-bottom_x-small">Question {question.questionNumber} · {questionMeta}</div>
-                <p class="stem slds-m-bottom_medium">{question.stem}</p>
+                <div class="slds-m-bottom_medium">
+                    <template for:each={questionStemParts} for:item="p">
+                        <div key={p.key} class={p.cls}>{p.text}</div>
+                    </template>
+                </div>
                 <div role="group" aria-label="Answer options">
                     <template for:each={questionOptions} for:item="o">
                         <button key={o.key} class={o.cls} data-key={o.key} onclick={selectOption} type="button">
@@ -283,7 +287,11 @@
                     <p class="slds-text-heading_small">{verdictText}</p>
                 </div>
                 <div class="slds-text-title slds-m-bottom_x-small">{gradedMeta}</div>
-                <p class="stem slds-m-bottom_medium">{gradedStem}</p>
+                <div class="slds-m-bottom_medium">
+                    <template for:each={gradedStemParts} for:item="p">
+                        <div key={p.key} class={p.cls}>{p.text}</div>
+                    </template>
+                </div>
                 <template for:each={feedbackOptions} for:item="o">
                     <div key={o.key} class={o.cls}>
                         <div class="slds-grid slds-grid_vertical-align-start">
@@ -300,6 +308,12 @@
                                 </template>
                             </div>
                         </div>
+                    </div>
+                </template>
+                <template lwc:if={gradedReadLiterally}>
+                    <div class="read-literally slds-m-top_small">
+                        <p class="read-literally-title">Read it literally</p>
+                        <p class="explanation">{gradedReadLiterally}</p>
                     </div>
                 </template>
                 <template lwc:if={grade.rawFeedback}>
@@ -394,7 +408,10 @@
                     <p class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Questions to review</p>
                     <template for:each={summary.missed} for:item="m">
                         <details key={m.key} class="missed slds-m-bottom_x-small">
-                            <summary>{m.stem}</summary>
+                            <summary>{m.stemTitle}</summary>
+                            <template lwc:if={m.exhibit}>
+                                <pre class="exhibit slds-m-top_x-small">{m.exhibit}</pre>
+                            </template>
                             <p class="slds-m-top_x-small"><strong>Correct:</strong> {m.correctAnswer}</p>
                             <p><strong>You chose:</strong> {m.yourAnswer}</p>
                             <template for:each={m.feedbackBlocks} for:item="b">
@@ -468,7 +485,10 @@
                     <p class="slds-text-title_caps slds-m-bottom_x-small">Questions to review</p>
                     <template for:each={testResult.missed} for:item="m">
                         <details key={m.key} class="missed slds-m-bottom_x-small">
-                            <summary>{m.stem}</summary>
+                            <summary>{m.stemTitle}</summary>
+                            <template lwc:if={m.exhibit}>
+                                <pre class="exhibit slds-m-top_x-small">{m.exhibit}</pre>
+                            </template>
                             <p class="slds-m-top_x-small"><strong>Correct:</strong> {m.correctAnswer}</p>
                             <p><strong>You chose:</strong> {m.yourAnswer}</p>
                             <template for:each={m.feedbackBlocks} for:item="b">

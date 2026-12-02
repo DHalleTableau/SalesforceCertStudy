@@ -1,0 +1,297 @@
+# Exam-voice style examples (look-alikes, NOT real exam questions).
+# Sources: Daniel's batches 1-3 (Dec 2, 2026; generic guide, Gemini, ChatGPT),
+# with throwaway options rewritten per rule 24, plus 3 exhibit examples.
+# Edit here, then run: python3 scripts/build_exam_voice_mdt.py (from salesforce/)
+#
+# Format per example:
+#   === DeveloperName | style tag | option count
+#   stem lines (an exhibit goes inside ``` fences)
+#   + correct option
+#   - wrong option
+#   Why: one-line read-it-literally note
+# Lines starting with # are comments. Option order here does not matter:
+# options are shuffled every time an example is put into a prompt.
+
+=== G01_Validation_Rule | by-the-book | 3
+Cloud Kicks wants to prevent sales users from moving an opportunity to the Closed Won stage unless the Discount_Approved__c checkbox is selected.
+Which solution should an app builder recommend to meet this requirement?
++ Create a validation rule that checks the stage and the checkbox.
+- Write a before-update Apex trigger on Opportunity that calls addError.
+- Build a before-save record-triggered flow that shows a custom error.
+Why: All three block the save. A validation rule is the standard feature built for this check, so a flow or trigger is a heavier tool than the requirement needs.
+
+=== G02_FLS_First | troubleshoot | 3
+A user at Universal Containers reports that they cannot edit the Annual Revenue field on an account they own, even though the field appears on the page layout.
+What should the administrator check first?
++ The user's field-level security for the Annual Revenue field.
+- The account sharing rules and manual shares on the record.
+- The active validation rules and triggers on the Account object.
+Why: "an account they own" rules out record sharing, and validation rules only fire on save. A visible field that cannot be edited points to field-level security first.
+
+=== G03_Least_Privilege | by-the-book | 3
+Ursa Major Solar needs to give three inside sales representatives temporary access to view and edit a single high-priority account owned by another user.
+Which action should the administrator take to meet this requirement?
++ Manually share the account with a public group of the three users.
+- Assign a permission set with Modify All on the Account object.
+- Create an owner-based sharing rule for the account owner's role.
+Why: "a single" record and "temporary" call for the narrowest grant. Modify All opens every account, and an owner-based rule shares every record that owner holds.
+
+=== G04_Fast_Field_Update | by-the-book | 3
+Northern Trail Outfitters wants to populate a custom Region__c field on a lead from the lead's Country value as soon as the lead is created.
+Which automation should the app builder choose to optimize performance?
++ A record-triggered flow on Lead optimized for fast field updates.
+- A record-triggered flow on Lead optimized for actions and related records.
+- A before-insert Apex trigger on Lead that reads a custom metadata type.
+Why: "the same record" plus "optimize performance" means a before-save (fast field update) flow. The after-save flow and the trigger both work but are heavier.
+
+=== G05_Rollup_Summary | by-the-book | 3
+AW Computing has a master-detail relationship between Project__c (master) and Task_Item__c (detail). Management wants the total hours logged across all tasks shown on each project record.
+Which feature should the app builder implement?
++ A roll-up summary field on Project__c that sums the task hours.
+- A record-triggered flow on Task_Item__c that updates Project__c.
+- An Apex trigger on Task_Item__c that totals hours on the parent.
+Why: The master-detail relationship stated in sentence one makes a roll-up summary available, so flow and Apex are heavier tools for the same result.
+
+=== G06_Deployment_Connection | troubleshoot | 3
+A developer at Cloud Kicks has built a Lightning web component and custom objects in a Developer sandbox. The changes must move to a Full sandbox for user acceptance testing by using a change set.
+What should be done first in the Full sandbox?
++ Allow inbound changes from the Developer sandbox in Deployment Settings.
+- Clone the production profiles so the new field permissions can be mapped.
+- Run all local Apex tests to confirm the code coverage of the org first.
+Why: An outbound change set cannot be uploaded until the target org allows inbound changes. Profiles and tests are real deployment tasks that come later.
+
+=== G07_LDV_Index | troubleshoot | 3
+Universal Containers has a custom Order__c object with 15 million records. A custom Lightning component filters recent orders on the custom External_Order_Number__c text field, and its queries frequently time out.
+What should the technical architect recommend first?
+- Archive Order__c records older than two years into a big object.
++ Mark External_Order_Number__c as an External ID so it is indexed.
+- Move the query into a Queueable Apex class so it runs asynchronously.
+Why: The timeout comes from filtering on an unindexed field. An External ID creates an index and makes the query selective; archiving is a longer-term strategy and async does not fix selectivity.
+
+=== G08_Fire_And_Forget | by-the-book | 3
+Ursa Major Solar needs Salesforce to notify an external warehouse system as soon as an order's status changes to Activated. Salesforce does not need to wait for a response.
+Which integration pattern and feature should the architect recommend?
++ Fire and Forget using a platform event published by a flow.
+- Request and Reply using an Apex REST callout from a trigger.
+- Batch Data Synchronization using a nightly scheduled Apex job.
+Why: "does not need to wait for a response" plus "as soon as" is the textbook cue for Fire and Forget. Request and Reply waits, and a nightly batch breaks "as soon as".
+
+=== G09_Component_Visibility | by-the-book | 3
+Sales managers at Northern Trail Outfitters want a banner reminding users to verify tax details at the top of the account page, shown only when the account's Type is Enterprise.
+Which solution should the app builder configure?
++ A Rich Text component with a component visibility filter on Type.
+- A separate Lightning record page assigned by account record type.
+- A custom Lightning web component that shows the banner by Type.
+Why: Component visibility on a standard component is the no-code answer. Page assignment keys on record type, not the Type field, and a custom component is code.
+
+=== G10_Duplicate_Rule | by-the-book | 3
+AW Computing imports thousands of contacts each week from webinar spreadsheets. It wants to stop users and imports from saving a contact when another contact already has the same email address.
+Which feature should the administrator configure?
++ A matching rule and a duplicate rule that blocks on create.
+- The Unique attribute on the standard Contact Email field.
+- A before-insert Apex trigger that checks for existing emails.
+Why: The standard Email field cannot be marked Unique (only custom fields can), so the easiest-sounding option is impossible. Matching and duplicate rules are the declarative answer.
+
+=== C01_Owner_Sharing_Rule | troubleshoot | 4
+Universal Containers has a private sharing model for opportunities. Sales representatives in the Western region report to the Western Sales Manager. A new sales operations specialist has the same profile as the representatives but sits in a separate branch of the role hierarchy.
+The specialist can create opportunities but cannot view opportunities owned by the Western representatives.
+What should the administrator do to resolve the issue without changing the organization-wide defaults?
++ Create an owner-based sharing rule for the Western sales roles.
+- Grant the specialist View All on opportunities with a permission set.
+- Add the specialist to the opportunity team on each Western deal.
+- Move the specialist's role above the Western Sales Manager role.
+Why: Records owned by a set of roles is exactly what owner-based sharing rules target. View All is broader than needed, teams are manual per record, and moving the role changes the hierarchy to fix a sharing gap.
+
+=== C02_Flow_On_Create | troubleshoot | 4
+Cloud Kicks uses a record-triggered flow to populate a custom field on an opportunity when its Stage changes to Closed Won. The flow has processed several hundred opportunities since it was activated last week.
+A sales representative reports that an opportunity created directly in the Closed Won stage does not have the field populated. Other opportunities owned by the same representative were processed correctly.
+What should the administrator check first?
++ Whether the flow is triggered when a record is created.
+- Whether the flow runs in system context without sharing.
+- Whether the flow is set to run before the record is saved.
+- Whether the representative can edit the custom field.
+Why: The contrast (created directly in Closed Won, while changed records work) isolates record creation. Context and field access would affect all of the representative's records.
+
+=== C05_Lookup_Disqualifier | disqualifier | 3
+Universal Containers tracks equipment inspections in a custom object related to Asset through a lookup relationship. The operations manager wants the date of the most recent completed inspection shown on each asset.
+Inspection records must remain in Salesforce if the related asset is deleted. About 500 inspections are created each month.
+Which solution should an app builder recommend?
++ A record-triggered flow on the inspection that updates the asset.
+- A roll-up summary field on Asset using MAX of the inspection date.
+- A cross-object formula field on Asset that reads the inspection date.
+Why: Roll-up summaries need master-detail, and "must remain if the asset is deleted" rules out converting; cross-object formulas only reach from child to parent. The monthly volume is noise.
+
+=== C07_Layouts_Disqualifier | disqualifier | 4
+Get Cloudy Consulting tracks engagements in a custom object. Consultants can edit engagements and update the Engagement Status field. The project management team wants to prevent anyone from setting the status to Completed unless the Completion Date field is populated.
+The organization uses two page layouts and three record types for engagements, and some records are updated through the API.
+Which configuration should the administrator implement?
++ Create a validation rule that checks the status and completion date.
+- Make the Completion Date field required on each engagement page layout.
+- Make the Completion Date field required at the field level.
+- Create a record-triggered flow that blocks the save with an error.
+Why: Field-level required forces a date on every record, not only completed ones; layout-required misses the API; a flow works but a validation rule is the standard tool.
+
+=== C13_Personal_Currency | troubleshoot | 3
+Universal Containers has multiple currencies enabled. Sales representatives in the United States and Canada use the same opportunity record type and page layout.
+A Canadian representative creates an opportunity for a Canadian customer, and the amount is shown in US dollars. Other Canadian representatives create opportunities in Canadian dollars.
+What should the administrator review first?
++ The default currency set on the affected user's record.
+- The corporate currency set in the company information.
+- The currency set on the customer's account record.
+Why: "Other Canadian representatives" works isolates this one user, and a new record takes its owner's default currency. The corporate currency would affect everyone.
+
+=== C16_Escalation_Hours | troubleshoot | 3
+Universal Containers has escalation rules for premium support cases. Cases should escalate if they are not resolved within two business hours. The premium team works Monday through Friday, 8:00 AM to 6:00 PM.
+A case created late Friday afternoon escalated on Friday evening. The case met the rule criteria and was routed to the correct queue.
+Which configuration should the administrator review?
++ The business hours used by the escalation rule entry.
+- The business hours used by the case assignment rule.
+- The business hours used by the case auto-response rule.
+Why: Escalation rule entries are the only one of the three that use business hours, and "escalated on Friday evening" means the clock ran outside 8-6.
+
+=== C17_Lookup_Sharing | root-cause | 3
+Northern Trail Outfitters has a private sharing model for a custom Project object. Projects relate to accounts through a lookup relationship. Account managers can access all accounts in their territories.
+An account manager cannot see a project linked to an account they can access. The administrator has confirmed that the manager has Read access to the Project object.
+What explains this behavior?
++ Lookup relationships do not extend account access to children.
+- Lookup relationships pass account access only to record owners.
+- Lookup relationships require a sharing set for internal users.
+Why: Only master-detail children inherit the parent's sharing. Sharing sets are for Experience Cloud users, and object Read access alone never grants record access.
+
+=== C18_Topic_Classification | troubleshoot | 3
+Cloud Kicks deployed an Agentforce service agent that answers order questions. The agent has separate topics for order status, product returns, and general product inquiries.
+In testing, customers who ask about returning damaged products are often routed to the order status topic. The actions in the product returns topic run successfully when invoked directly.
+What should the Agentforce specialist review first?
++ The classification descriptions of the agent's topics.
+- The input descriptions of the product returns actions.
+- The instructions inside the order status topic.
+Why: Routing to the wrong topic is a topic-selection problem, decided by classification descriptions. Action inputs and topic instructions only matter after a topic is chosen.
+
+=== C21_FLS_Contrast | troubleshoot | 3
+Cloud Kicks created a permission set that grants Read and Edit on a custom Inventory object and assigned it to five warehouse employees.
+One employee can view inventory records but cannot update the Quantity field. The other employees can update it, and the affected employee can edit other fields on the same record.
+What should the administrator review first?
++ The field-level security the employee has on Quantity.
+- The record sharing the employee has on inventory records.
+- The object permissions the employee has on Inventory.
+Why: Editing other fields on the same record rules out sharing and object permissions, leaving field-level security on that one field.
+
+=== C24_Team_Object_Perms | troubleshoot | 3
+Cloud Kicks has enabled opportunity teams. A sales representative adds a product specialist to an opportunity team with Read/Write access. The specialist can view the opportunity but cannot edit any of its fields.
+The administrator has confirmed that the record is not locked by an approval process and that the specialist is on the correct team.
+What should the administrator investigate next?
++ The specialist's object permissions on Opportunity.
+- The specialist's access level on the opportunity team.
+- The specialist's position in the role hierarchy.
+Why: The team access level is already stated as Read/Write. Team membership grants record access, but editing also needs Edit object permission; the role hierarchy only adds access.
+
+=== C25_Data_Library_Index | troubleshoot | 3
+Get Cloudy Consulting has an Agentforce agent that answers employee questions about travel policies by using a prompt template grounded in approved policy documents.
+Employees report outdated reimbursement limits. The template references the correct data library, the agent answers other travel questions correctly, and finance recently replaced the reimbursement policy document.
+What should the Agentforce specialist verify first?
++ Whether the new policy document has been indexed for retrieval.
+- Whether the agent instructions list the new reimbursement limits.
+- Whether the prompt template uses the correct data library.
+Why: The stem already confirms the data library, and hard-coding limits in instructions is a workaround. A replaced document that is not yet indexed explains stale answers.
+
+=== B01_View_All | root-cause | 4
+Sales representatives at Universal Containers report that they can view all opportunity records in the org, even though the organization-wide default for opportunities is Private. The administrator has confirmed that no sharing rules exist for opportunities.
+What is the most likely cause of this issue?
++ The representatives have View All on Opportunity in their profile.
+- Grant Access Using Hierarchies is enabled for opportunities.
+- The opportunities are owned by a queue the representatives join.
+- Field-level security is visible for all opportunity fields.
+Why: View All bypasses sharing entirely. Hierarchy access only flows upward, opportunities cannot be owned by queues, and field-level security never grants record access.
+
+=== B03_Master_Detail | by-the-book | 4
+Ursa Major Solar tracks solar panel installations in a custom object called Installation__c. Each installation belongs to one account, installations must be deleted when their account is deleted, and installation security must follow the parent account.
+Which relationship type should the app builder create between Installation__c and Account?
++ Master-detail relationship with Account as the master
+- Lookup relationship with Delete this record also selected
+- Many-to-many relationship that uses a junction object
+- Hierarchical relationship that points to the Account object
+Why: "security must follow the parent" is only true of master-detail. A cascading lookup deletes children but does not inherit sharing, and hierarchical relationships exist only on User.
+
+=== B04_Lead_Assignment | by-the-book | 4
+Northern Trail Outfitters receives thousands of leads each week from web forms, trade shows, and purchased lists. Leads from specific regions must be routed to the matching regional queue, and leads with no region go to a default inside sales user.
+Which feature should the consultant recommend to meet this requirement?
++ Lead assignment rules with a default lead owner in Lead Settings
+- Auto-response rules paired with a public group for each region
+- Enterprise Territory Management with territory assignment rules
+- Omni-Channel routing configurations for each regional queue
+Why: Routing new leads by field value, with a fallback owner, is exactly what lead assignment rules and the default lead owner do. Territories and Omni-Channel are heavier tools for other problems.
+
+=== B07_External_Objects | by-the-book | 4
+Universal Containers uses an ERP system as the system of record for more than 50 million historical invoices. Sales users need to see a customer's recent invoices on the account page in real time without storing invoices in Salesforce.
+Which solution should the technical architect recommend?
++ Salesforce Connect with external objects using an OData adapter
+- Bulk API 2.0 batch synchronization run on a nightly schedule
+- Platform events published by the ERP system for each invoice
+- REST API upserts of invoice records sent from the ERP system
+Why: "real time" plus "without storing" rules out every option that copies data into Salesforce. External objects read the data in place.
+
+=== B08_Dynamic_Forms | key-consideration | 4
+An app builder is designing a Lightning record page for Opportunity and wants to use Dynamic Forms to show custom fields conditionally based on the opportunity stage.
+What is a key consideration when configuring Dynamic Forms?
++ Visibility rules update on the page as users change field values.
+- Dynamic Forms work only on custom objects, not on Opportunity.
+- Fields in a Dynamic Forms section ignore field-level security.
+- Conditional visibility requires a custom Lightning web component.
+Why: Each wrong option is a misstatement of how Dynamic Forms behave: standard objects are supported, field-level security still applies, and visibility is declarative.
+
+=== X01_Apex_SOQL_In_Loop | exhibit | 3
+A developer at Northern Trail Outfitters wrote the trigger shown in the exhibit.
+```
+trigger ContactPriority on Contact (before update) {
+    for (Contact c : Trigger.new) {
+        Account a = [SELECT Rating FROM Account
+                     WHERE Id = :c.AccountId];
+        if (a.Rating == 'Hot') {
+            c.Priority__c = 'High';
+        }
+    }
+}
+```
+An administrator updates 200 contacts with Data Loader, and the operation fails with System.LimitException: Too many SOQL queries: 101.
+How should the developer change the trigger?
++ Query the accounts once into a map before the loop and read it inside.
+- Move the account query into an @future method called from the loop.
+- Add LIMIT 100 to the account query that runs inside the for loop.
+Why: The exhibit runs one query per contact. Bulkifying fixes the count; an @future method cannot set a field in a before trigger, and LIMIT does not reduce the number of queries.
+
+=== X02_Agentforce_Topic_Exhibit | exhibit | 3
+Coral Cloud Resorts configured the Agentforce topic shown in the exhibit.
+```
+Topic: Reservation Management
+Classification Description: Handles questions about resort
+  amenities, pool hours, and on-site restaurants.
+Scope: Look up, change, and cancel guest reservations.
+Instructions:
+  - Confirm the guest's email address before changing a booking.
+Actions: Get Reservation, Update Reservation, Cancel Reservation
+```
+Guests who ask to change a booking are routed to a different topic, but each action works when tested on its own.
+What should the Agentforce specialist change?
++ Rewrite the classification description to cover reservation requests.
+- Add an instruction that tells the agent to use this topic for bookings.
+- Require user confirmation on the Update Reservation action.
+Why: The classification description in the exhibit describes amenities, so booking requests are classified elsewhere. Instructions apply only after the topic is selected, and confirmation does not affect routing.
+
+=== X03_Validation_Formula_Exhibit | exhibit | 4
+An administrator at Universal Containers is creating the validation rule shown in the exhibit. Loss_Reason__c is a picklist field.
+```
+Rule Name: Require_Loss_Reason
+Error Condition Formula:
+  AND(
+    ISPICKVAL(StageName, "Closed Lost"),
+    ISBLANK(Loss_Reason__c)
+  )
+Error Message: Enter a loss reason.
+```
+The rule cannot be saved because of a formula error.
+What should the administrator change?
++ Replace ISBLANK(Loss_Reason__c) with ISPICKVAL(Loss_Reason__c, "").
+- Replace ISPICKVAL(StageName, "Closed Lost") with StageName = "Closed Lost".
+- Replace ISBLANK(Loss_Reason__c) with ISNULL(Loss_Reason__c).
+- Replace the AND function with an OR function in the formula.
+Why: Picklist fields are not supported in ISBLANK or ISNULL and cannot be compared with =. ISPICKVAL with an empty string (or TEXT) is the supported check, and OR changes the logic.

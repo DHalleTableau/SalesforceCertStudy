@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>X01 Apex SOQL In Loop</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">A developer at Northern Trail Outfitters wrote the trigger shown in the exhibit.
+```
+trigger ContactPriority on Contact (before update) {
+    for (Contact c : Trigger.new) {
+        Account a = [SELECT Rating FROM Account
+                     WHERE Id = :c.AccountId];
+        if (a.Rating == 'Hot') {
+            c.Priority__c = 'High';
+        }
+    }
+}
+```
+An administrator updates 200 contacts with Data Loader, and the operation fails with System.LimitException: Too many SOQL queries: 101.
+How should the developer change the trigger?
++ Query the accounts once into a map before the loop and read it inside.
+- Move the account query into an @future method called from the loop.
+- Add LIMIT 100 to the account query that runs inside the for loop.
+Why: The exhibit runs one query per contact. Bulkifying fixes the count; an @future method cannot set a field in a before trigger, and LIMIT does not reduce the number of queries.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">exhibit</value>
+    </values>
+</CustomMetadata>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomMetadata xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+    <label>C18 Topic Classification</label>
+    <protected>false</protected>
+    <values>
+        <field>Active__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Body__c</field>
+        <value xsi:type="xsd:string">Cloud Kicks deployed an Agentforce service agent that answers order questions. The agent has separate topics for order status, product returns, and general product inquiries.
+In testing, customers who ask about returning damaged products are often routed to the order status topic. The actions in the product returns topic run successfully when invoked directly.
+What should the Agentforce specialist review first?
++ The classification descriptions of the agent's topics.
+- The input descriptions of the product returns actions.
+- The instructions inside the order status topic.
+Why: Routing to the wrong topic is a topic-selection problem, decided by classification descriptions. Action inputs and topic instructions only matter after a topic is chosen.</value>
+    </values>
+    <values>
+        <field>Kind__c</field>
+        <value xsi:type="xsd:string">Example</value>
+    </values>
+    <values>
+        <field>Option_Count__c</field>
+        <value xsi:type="xsd:double">3</value>
+    </values>
+    <values>
+        <field>Style_Tag__c</field>
+        <value xsi:type="xsd:string">troubleshoot</value>
+    </values>
+</CustomMetadata>
