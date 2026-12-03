@@ -78,4 +78,48 @@ private class CertStudyTrendTest {
             System.assert(true);
         }
     }
+
+    @IsTest
+    static void practiceSitsBesideTheRealExam() {
+        Cert__c c = cert();
+        attempt(c, Date.today().addDays(-10), 'Not passed',
+            '[{"name":"Agent Design","pct":50,"domain":"Agents"},{"name":"Prompt Work","pct":80,"domain":"Prompts"}]');
+        Study_Session__c s = new Study_Session__c(
+            User_Key__c = 'trend@example.com', User__c = UserInfo.getUserId(), Cert_Codes__c = ';' + c.Id + ';',
+            Mode__c = 'Practice', Status__c = 'Ended', Started_At__c = DateTime.now(), Last_Activity__c = DateTime.now()
+        );
+        insert s;
+        List<Question__c> qs = new List<Question__c>();
+        for (Integer i = 0; i < 6; i++) {
+            qs.add(new Question__c(Cert__c = c.Id, Stem__c = 'Q' + i, Format__c = 'single', Domain__c = 'Agents',
+                Options_JSON__c = '[{"key":"A","text":"a"},{"key":"B","text":"b"}]', Correct_JSON__c = '["A"]',
+                Feedback_MD__c = 'f', Status__c = 'Answered', Study_Session__c = s.Id));
+        }
+        insert qs;
+        List<Answer__c> answers = new List<Answer__c>();
+        for (Integer i = 0; i < qs.size(); i++) {
+            // 5 of 6 right today; one old answer before the exam counts only toward all-time
+            answers.add(new Answer__c(Study_Session__c = s.Id, Question__c = qs[i].Id, User_Answer__c = 'A',
+                Is_Correct__c = i < 5, Answered_At__c = i == 5 ? DateTime.now().addDays(-20) : DateTime.now()));
+        }
+        insert answers;
+
+        CertStudyService.Trend t = CertStudyService.scoreTrend(UserInfo.getUserId(), 'TREND-1');
+        System.assertEquals(Date.today().addDays(-10), t.practiceSince);
+        CertStudyService.TrendSection agents;
+        for (CertStudyService.TrendSection sec : t.sections) if (sec.name == 'Agents') agents = sec;
+        System.assertEquals(5, agents.practiceSince.answered, 'only answers after the attempt');
+        System.assertEquals(100, agents.practiceSince.pct());
+        System.assertEquals(6, agents.practiceAll.answered);
+
+        CertStudyController.TrendView v = CertStudyController.getScoreTrend('TREND-1');
+        Map<String, CertStudyController.TrendSectionView> byName = new Map<String, CertStudyController.TrendSectionView>();
+        for (CertStudyController.TrendSectionView sv : v.sections) byName.put(sv.name, sv);
+        System.assertEquals('+50 points', byName.get('Agents').gapText);
+        System.assert(byName.get('Agents').bigGap, 'practice far above the real exam is flagged');
+        System.assertEquals('', byName.get('Prompts').gapText, 'no practice there yet, so no gap');
+        System.assertEquals('100% (5)', byName.get('Agents').practiceSinceText);
+        System.assert(v.practiceSinceLabel.startsWith('Practice since'));
+    }
 }
+

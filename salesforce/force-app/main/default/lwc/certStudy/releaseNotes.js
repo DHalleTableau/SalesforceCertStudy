@@ -20,7 +20,11 @@ export const RELEASES = [
             'Questions written like the real exam: new questions follow the phrasing, structure and answer style of Salesforce certification exams (a company scenario, what has already been checked, and a standard question such as "What should the administrator check first?"), with every wrong answer a real feature that fails for a specific reason.',
             'More code and configuration questions: about 3 in 10 new questions include an exhibit to read, such as Apex, a formula, a permission table, a prompt template or agent topic settings, shown in a code block.',
             'Read it literally: after you answer, a highlighted note names the words in the question that decide the answer, and why the tempting "what I would really build" option loses on the exam.',
-            'Harder questions are double-checked before you see them, so the toughest ones are close calls with one defensible answer, not ambiguous ones. Older questions are being replaced with the new style.'
+            'Harder questions are double-checked before you see them, so the toughest ones are close calls with one defensible answer, not ambiguous ones. Older questions are being replaced with the new style.',
+            'Traps that catch you: when you miss a new-style question, the app notes what kind of wrong answer you picked (for example the "what I would really build" answer, or a heavier tool than needed). My progress and the session summary show your most common traps, and weak-area focus now serves more questions with your top trap.',
+            'How sure are you? In Practice, tap Sure, Unsure or Guess (or press 1-3) before submitting. The summary and My progress show how often you are right at each level, and My progress lists the questions you were sure about but got wrong.',
+            'Mock tests feel more like the real exam: no difficulty label, Mark for review on any question, and a review screen after the last question (or any time from Review answers) where you can change answers before you finish. The clock keeps running while you review. Tests now use questions of difficulty 2 and up.',
+            'Exam vs practice: in My exams, any exam with saved section scores now shows your practice accuracy per section beside your real scores, since your last attempt and all time, with the gap. A big gap means practice is easier than the exam in that section.'
         ]
     },
     {

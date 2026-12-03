@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Marked_For_Review__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Test mode (v0.16.0+): the learner flagged this question to revisit on the review screen before finishing.</description>
+    <label>Marked for Review</label>
+    <type>Checkbox</type>
+</CustomField>

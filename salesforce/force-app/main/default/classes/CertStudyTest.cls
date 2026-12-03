@@ -896,7 +896,7 @@ private class CertStudyTest {
         CertStudyLlm.instance = new FakeLlm();
         CertStudyService.unscoredExtra = 2; // a small exam keeps this test inside the query limits
         update new Cert__c(Id = certId('AI-201'), Num_Questions__c = 3, Duration_Min__c = 30, Passing_Score__c = 70);
-        addReady('AI-201', 8, 'single');
+        addReady('AI-201', 8, 'single', 3); // tests serve difficulty 2 and up
         CertStudyService.StartOutcome o = CertStudyService.startTestCore('unscored@example.com', 'AI-201', false);
         Assert.isNull(o.error);
         Study_Session__c s = CertStudyService.activeSession('unscored@example.com');
@@ -1388,6 +1388,101 @@ private class CertStudyTest {
         Assert.isTrue(q.Stem__c.contains('```'), 'exhibit stored in the stem');
         Map<String, Object> meta = (Map<String, Object>) JSON.deserializeUntyped(q.Generation_Meta_JSON__c);
         Assert.areEqual('pass', ((Map<String, Object>) meta.get('blind')).get('verdict'));
+    }
+
+    // ------------------------------------------------- traps, confidence, test realism
+
+    private static Question__c servedTyped(Study_Session__c s, String typesJson) {
+        Question__c q = new Question__c(
+            Cert__c = certId('AI-201'), Stem__c = 'Typed stem', Format__c = 'single3', Difficulty__c = 3, Domain__c = 'Agents',
+            Options_JSON__c = '[{"key":"A","text":"Alpha"},{"key":"B","text":"Bravo"},{"key":"C","text":"Charlie"}]',
+            Correct_JSON__c = '["A"]', Feedback_MD__c = '**A. Alpha** -- Correct: because.',
+            Generation_Meta_JSON__c = '{"distractor_types":' + typesJson + '}',
+            Status__c = 'Served', Study_Session__c = s.Id, Served_At__c = DateTime.now()
+        );
+        insert q;
+        return q;
+    }
+
+    @IsTest
+    static void wrongAnswersRecordTrapsAndConfidence() {
+        Study_Session__c s = practiceSession(null);
+        String types = '{"A":"correct","B":"expert","C":"code"}';
+        servedTyped(s, types);
+        CertStudyService.GradeOutcome g = CertStudyService.gradeCore(s, new List<String>{ 'B' }, false, 'sure', false);
+        Assert.isFalse(g.isCorrect);
+        Answer__c a = [SELECT Trap_Types__c, Confidence__c, Marked_For_Review__c FROM Answer__c WHERE Study_Session__c = :s.Id];
+        Assert.areEqual('expert', a.Trap_Types__c);
+        Assert.areEqual('Sure', a.Confidence__c, 'confidence is normalized');
+        Assert.isFalse(a.Marked_For_Review__c);
+
+        servedTyped(s, types);
+        CertStudyService.gradeCore(s, new List<String>{ 'A' }, false, 'Guess', false);
+        Assert.isNull([SELECT Trap_Types__c FROM Answer__c WHERE Study_Session__c = :s.Id AND Is_Correct__c = true].Trap_Types__c);
+
+        CertStudyService.Insights ins = CertStudyService.insights('min@example.com', null);
+        Assert.areEqual(1, ins.typedMisses);
+        Assert.areEqual('expert', ins.traps[0].trapType);
+        Assert.areEqual(100, ins.traps[0].pct);
+        Assert.areEqual(2, ins.confidence.size(), 'Sure and Guess rows');
+        Assert.areEqual('Sure', ins.confidence[0].level);
+        Assert.areEqual(0, ins.confidence[0].pct());
+        Assert.areEqual(1, ins.sureWrong.size());
+        Assert.isNull(CertStudyService.topTrap('min@example.com'), 'too few misses to steer focus yet');
+        Assert.isNull(CertStudyService.normalizeConfidence('maybe'));
+        Assert.isTrue(CertStudyService.trapLabel('expert').contains('really build'));
+        Assert.areEqual(1, CertStudyService.insights(null, s.Id).typedMisses, 'per-session view');
+
+        for (Integer i = 0; i < CertStudyService.FOCUS_TRAP_MIN_MISSES; i++) {
+            servedTyped(s, types);
+            CertStudyService.gradeCore(s, new List<String>{ 'C' }, false, null, false);
+        }
+        Assert.areEqual('code', CertStudyService.topTrap('min@example.com'));
+        s.Focus_Weak_Areas__c = true;
+        s.Domain_Weights_JSON__c = '{"AI-201":{"Agents":2.5}}';
+        s.Focus_Trap__c = 'code';
+        Assert.isTrue(CertStudyService.focusNote(s).contains('trap that catches you most'), CertStudyService.focusNote(s));
+    }
+
+    @IsTest
+    static void testsServeOnlyDifficultyTwoAndUp() {
+        CertStudyLlm.instance = new FakeLlm();
+        pauseGeneration();
+        update new Cert__c(Id = certId('AI-201'), Num_Questions__c = 2, Duration_Min__c = 30, Passing_Score__c = 70);
+        CertStudyService.unscoredExtra = 0;
+        addReady('AI-201', 3, 'single', 1);
+        CertStudyService.StartOutcome o = CertStudyService.startTestCore('easy@example.com', 'AI-201', false);
+        Study_Session__c s = CertStudyService.activeSession('easy@example.com');
+        Assert.areEqual(CertStudyService.TEST_MIN_DIFFICULTY, s.Min_Difficulty__c.intValue());
+        Assert.isNull(CertStudyService.nextQuestionRecord(s), 'difficulty 1 is never served in a test');
+        Assert.areEqual(CertStudyService.TEST_MIN_DIFFICULTY, CertStudyService.unmetMinDifficulty(certId('AI-201'), CertStudyService.poolTarget(certId('AI-201'))),
+            'an active test asks generation for difficulty 2+');
+        addReady('AI-201', 1, 'single', 2);
+        Question__c q = CertStudyService.nextQuestionRecord(s);
+        Assert.isNotNull(q);
+        Assert.areEqual(2, q.Difficulty__c);
+
+        CertStudyService.gradeCore(s, new List<String>{ 'B' }, false, null, true);
+        List<CertStudyService.ReviewItem> items = CertStudyService.testReview(s);
+        Assert.areEqual(1, items.size());
+        Assert.isTrue(items[0].marked);
+        try {
+            CertStudyService.changeTestAnswer(s, items[0].answerId, new List<String>{ 'A', 'B' }, null);
+            Assert.fail('a single-answer question needs exactly one letter');
+        } catch (CertStudyService.ServiceException e) {
+            Assert.isTrue(e.getMessage().contains('required number'));
+        }
+        try {
+            CertStudyService.changeTestAnswer(s, 'not-an-id', null, true);
+            Assert.fail('bad id');
+        } catch (CertStudyService.ServiceException e) {
+            Assert.isTrue(e.getMessage().contains('not found'));
+        }
+        CertStudyService.changeTestAnswer(s, items[0].answerId, new List<String>{ 'A' }, false);
+        Answer__c a = [SELECT User_Answer__c, Is_Correct__c, Marked_For_Review__c FROM Answer__c WHERE Id = :items[0].answerId];
+        Assert.areEqual('A', a.User_Answer__c);
+        Assert.isTrue(a.Is_Correct__c, 'the changed answer is regraded');
+        Assert.isFalse(a.Marked_For_Review__c);
     }
 }
 

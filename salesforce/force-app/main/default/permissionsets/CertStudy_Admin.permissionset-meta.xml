@@ -236,6 +236,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Study_Session__c.Focus_Trap__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Study_Session__c.Domain_Weights_JSON__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -552,6 +557,21 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Answer__c.Is_Unscored__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Answer__c.Confidence__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Answer__c.Marked_For_Review__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Answer__c.Trap_Types__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

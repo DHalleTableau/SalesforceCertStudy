@@ -240,7 +240,7 @@ private class CertStudyControllerTest {
 
         CertStudyLlm.instance = new NoopLlm();
         CertStudyController.startPractice(new List<String>{ 'AI-201' }, '{"AI-201": false}', null, null);
-        CertStudyController.submitAnswer(new List<String>{ 'b' });
+        CertStudyController.submitAnswer(new List<String>{ 'b' }, null);
         CertStudyController.SummaryView s = CertStudyController.getSummary(true);
         Assert.areEqual(2, s.studyLinks.size(), 'practice summary shows the cert\'s links');
         Assert.areEqual(2, [SELECT COUNT() FROM User_Study_Link__c WHERE User__c = :UserInfo.getUserId()]);
@@ -274,7 +274,7 @@ private class CertStudyControllerTest {
 
         Assert.isNotNull(CertStudyController.getActiveSession().question, 'resume shows the same question');
 
-        CertStudyController.GradeView g = CertStudyController.submitAnswer(new List<String>{ 'b' });
+        CertStudyController.GradeView g = CertStudyController.submitAnswer(new List<String>{ 'b' }, null);
         Assert.areEqual('ok', g.status);
         Assert.isTrue(g.isCorrect);
         Assert.areEqual('Bravo is right.', g.question.options[1].explanation);
@@ -283,7 +283,7 @@ private class CertStudyControllerTest {
 
         CertStudyController.SessionView next = CertStudyController.nextQuestion();
         Assert.areEqual(2, next.question.questionNumber);
-        g = CertStudyController.submitAnswer(new List<String>{ 'A' });
+        g = CertStudyController.submitAnswer(new List<String>{ 'A' }, null);
         Assert.isFalse(g.isCorrect);
 
         CertStudyController.SummaryView s = CertStudyController.getSummary(false);
@@ -294,7 +294,7 @@ private class CertStudyControllerTest {
 
         s = CertStudyController.getSummary(true);
         Assert.isFalse(s.sessionActive);
-        Assert.areEqual('noSession', CertStudyController.submitAnswer(new List<String>{ 'A' }).status);
+        Assert.areEqual('noSession', CertStudyController.submitAnswer(new List<String>{ 'A' }, null).status);
         Assert.isFalse(CertStudyController.nextQuestion().hasActiveSession);
     }
 
@@ -320,7 +320,7 @@ private class CertStudyControllerTest {
         Assert.isFalse(v.strictTimer);
         Assert.isNotNull(CertStudyController.getSummary(false).error, 'no peeking at results mid-test');
 
-        v = CertStudyController.submitTestAnswer(new List<String>{ 'B' });
+        v = CertStudyController.submitTestAnswer(new List<String>{ 'B' }, false);
         Assert.areEqual(2, v.question.questionNumber);
         Assert.isNull(v.question.options[0].isCorrect, 'no feedback between test questions');
 
@@ -334,20 +334,43 @@ private class CertStudyControllerTest {
         Assert.isNotNull(v.question);
         Assert.isTrue(v.clockRunning);
 
-        v = CertStudyController.submitTestAnswer(new List<String>{ 'A' });
-        v = CertStudyController.submitTestAnswer(new List<String>{ 'B' });
-        Assert.isNotNull(v.testResult, 'scored after the last question');
+        v = CertStudyController.submitTestAnswer(new List<String>{ 'A' }, true);
+        v = CertStudyController.submitTestAnswer(new List<String>{ 'B' }, false);
+        Assert.isNull(v.testResult, 'the last answer opens the review screen, like the real exam');
+        Assert.isTrue(v.reviewMode && v.allAnswered);
+        Assert.areEqual(3, v.review.size());
+        Assert.areEqual(1, v.markedCount, 'question 2 was marked for review');
+        Assert.isTrue(v.clockRunning, 'the clock keeps running on the review screen');
+
+        Test.startTest(); // the review screen calls below get their own query limits
+        // Question 2 was answered A (wrong; B is the key) and marked: change it to B and clear the mark.
+        CertStudyController.ReviewQuestionView rq = CertStudyController.getReviewQuestion(v.review[1].answerId);
+        Assert.areEqual(new List<String>{ 'A' }, rq.chosen);
+        Assert.isTrue(rq.marked);
+        Assert.isNull(rq.question.options[0].isCorrect, 'no key on the review screen');
+        Assert.isNull(rq.question.difficulty, 'no difficulty shown in a test');
+        v = CertStudyController.saveReviewAnswer(v.review[1].answerId, new List<String>{ 'B' }, false);
+        Assert.areEqual('B', v.review[1].answer);
+        Assert.areEqual(0, v.markedCount);
+        v = CertStudyController.saveReviewAnswer(v.review[0].answerId, null, true);
+        Assert.areEqual(1, v.markedCount, 'a mark can change without changing the answer');
+        Assert.areEqual('B', v.review[0].answer);
+        Assert.isTrue(CertStudyController.getTestReview().reviewMode);
+
+        v = CertStudyController.finishTest();
+        Assert.isNotNull(v.testResult, 'scored when the learner finishes from the review screen');
         Assert.areEqual(3, v.testResult.answered);
-        Assert.areEqual(2, v.testResult.correct);
-        Assert.areEqual(67, v.testResult.officialPct);
+        Assert.areEqual(3, v.testResult.correct, 'the changed answer is scored');
+        Assert.areEqual(100, v.testResult.officialPct);
         Assert.areEqual(72, v.testResult.passing);
-        Assert.isFalse(v.testResult.passed);
+        Assert.isTrue(v.testResult.passed);
         Assert.isFalse(v.testResult.incomplete);
-        Assert.areEqual(1, v.testResult.missed.size());
+        Assert.areEqual(0, v.testResult.missed.size());
         Assert.isFalse(v.testResult.domains.isEmpty());
         Assert.isFalse(v.testResult.recommendations.isEmpty());
         Assert.isFalse(CertStudyController.getActiveSession().hasActiveSession);
         Assert.isNotNull(CertStudyController.getSummary(false), 'completed test summary is allowed');
+        Test.stopTest();
     }
 
     @IsTest
@@ -355,7 +378,7 @@ private class CertStudyControllerTest {
         CertStudyLlm.instance = new NoopLlm();
         shortExam(3, 105);
         CertStudyController.startTest('AI-201', true);
-        CertStudyController.submitTestAnswer(new List<String>{ 'B' });
+        CertStudyController.submitTestAnswer(new List<String>{ 'B' }, false);
         CertStudyController.SessionView v = CertStudyController.finishTest();
         CertStudyController.TestResultView r = v.testResult;
         Assert.isTrue(r.incomplete);
@@ -427,7 +450,7 @@ private class CertStudyControllerTest {
         }
         Assert.areNotEqual(v1.question.id, v2.question.id, 'two learners never get the same question row');
         System.runAs(u1) {
-            CertStudyController.submitAnswer(new List<String>{ 'B' });
+            CertStudyController.submitAnswer(new List<String>{ 'B' }, null);
         }
         System.runAs(u2) {
             CertStudyController.SessionView mine = CertStudyController.getActiveSession();
@@ -466,16 +489,16 @@ private class CertStudyControllerTest {
 
     private static void practiceTwoAnswers() {
         CertStudyController.startPractice(new List<String>{ 'AI-201' }, '{"AI-201": false}', null, null);
-        CertStudyController.submitAnswer(new List<String>{ 'B' });
+        CertStudyController.submitAnswer(new List<String>{ 'B' }, null);
         CertStudyController.nextQuestion();
-        CertStudyController.submitAnswer(new List<String>{ 'A' });
+        CertStudyController.submitAnswer(new List<String>{ 'A' }, null);
         CertStudyController.getSummary(true);
     }
 
     private static void failedShortTest() {
         shortExam(3, 105);
         CertStudyController.startTest('AI-201', false);
-        CertStudyController.submitTestAnswer(new List<String>{ 'B' });
+        CertStudyController.submitTestAnswer(new List<String>{ 'B' }, false);
         CertStudyController.finishTest();
     }
 

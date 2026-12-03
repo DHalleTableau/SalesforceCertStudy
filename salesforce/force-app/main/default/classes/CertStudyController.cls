@@ -84,6 +84,40 @@ public with sharing class CertStudyController {
         @AuraEnabled public List<String> recommendations = new List<String>();
         @AuraEnabled public List<MissedView> missed = new List<MissedView>();
         @AuraEnabled public List<StudyLinkView> studyLinks = new List<StudyLinkView>();
+        @AuraEnabled public List<TrapView> traps = new List<TrapView>();
+    }
+
+    public class TrapView {
+        @AuraEnabled public String trapType;
+        @AuraEnabled public String label;
+        @AuraEnabled public Integer count;
+        @AuraEnabled public Integer pct;
+    }
+
+    public class ConfidenceView {
+        @AuraEnabled public String level;
+        @AuraEnabled public Integer answered;
+        @AuraEnabled public Integer correct;
+        @AuraEnabled public Integer pct;
+    }
+
+    public class ReviewItemView {
+        @AuraEnabled public String answerId;
+        @AuraEnabled public Integer position;
+        @AuraEnabled public String answer;
+        @AuraEnabled public Boolean marked;
+        @AuraEnabled public String preview;
+    }
+
+    /** One answered test question opened from the review screen. */
+    public class ReviewQuestionView {
+        @AuraEnabled public String answerId;
+        @AuraEnabled public Integer position;
+        @AuraEnabled public QuestionView question; // no key, no explanations
+        @AuraEnabled public List<String> chosen = new List<String>();
+        @AuraEnabled public Boolean marked = false;
+        @AuraEnabled public Integer elapsedSeconds;
+        @AuraEnabled public Boolean clockRunning;
     }
 
     public class SessionView {
@@ -103,6 +137,11 @@ public with sharing class CertStudyController {
         @AuraEnabled public QuestionView question; // null = still generating
         @AuraEnabled public String waitMessage; // why there is no question yet (set only when question is null)
         @AuraEnabled public String focusNote;   // weak-area focus line for the session screen (null when off)
+        // test review screen (v0.16.0): shown when every question is answered, or on request mid-test
+        @AuraEnabled public Boolean reviewMode = false;
+        @AuraEnabled public Boolean allAnswered = false;
+        @AuraEnabled public Integer markedCount = 0;
+        @AuraEnabled public List<ReviewItemView> review = new List<ReviewItemView>();
         // prerequisite prompt (start only)
         @AuraEnabled public String pendingCode;
         @AuraEnabled public String pendingCertName;
@@ -133,6 +172,51 @@ public with sharing class CertStudyController {
         @AuraEnabled public String correctAnswer;
         @AuraEnabled public String yourAnswer;
         @AuraEnabled public String feedback;
+        @AuraEnabled public String confidence; // Sure, Unsure, Guess or null
+        @AuraEnabled public String trapText;   // learner-facing names of the trap(s) chosen, or null
+        @AuraEnabled public String certName;
+    }
+
+    private static MissedView toMissed(Answer__c a) {
+        MissedView m = new MissedView();
+        m.stem = a.Question__r.Stem__c;
+        m.correctAnswer = describe(a.Question__r.Options_JSON__c, a.Question__r.Correct_JSON__c);
+        m.yourAnswer = a.User_Answer__c;
+        m.feedback = a.Question__r.Feedback_MD__c;
+        m.confidence = a.Confidence__c;
+        m.certName = a.Question__r.Cert__r == null ? null : a.Question__r.Cert__r.Name;
+        if (String.isNotBlank(a.Trap_Types__c)) {
+            List<String> labels = new List<String>();
+            for (String t : a.Trap_Types__c.split(';')) if (String.isNotBlank(t)) labels.add(CertStudyService.trapLabel(t));
+            m.trapText = String.join(labels, '; ');
+        }
+        return m;
+    }
+
+    private static List<TrapView> toTrapViews(List<CertStudyService.TrapStat> stats) {
+        List<TrapView> out = new List<TrapView>();
+        for (CertStudyService.TrapStat st : stats) {
+            TrapView t = new TrapView();
+            t.trapType = st.trapType;
+            t.label = st.label;
+            t.count = st.count;
+            t.pct = st.pct;
+            out.add(t);
+        }
+        return out;
+    }
+
+    private static List<ConfidenceView> toConfidenceViews(List<CertStudyService.ConfidenceStat> stats) {
+        List<ConfidenceView> out = new List<ConfidenceView>();
+        for (CertStudyService.ConfidenceStat st : stats) {
+            ConfidenceView c = new ConfidenceView();
+            c.level = st.level;
+            c.answered = st.answered;
+            c.correct = st.correct;
+            c.pct = st.pct();
+            out.add(c);
+        }
+        return out;
     }
 
     public class StudyLinkView {
@@ -154,6 +238,8 @@ public with sharing class CertStudyController {
         @AuraEnabled public Integer pct = 0;
         @AuraEnabled public List<AreaView> areas = new List<AreaView>();
         @AuraEnabled public List<MissedView> missed = new List<MissedView>();
+        @AuraEnabled public List<TrapView> traps = new List<TrapView>();
+        @AuraEnabled public List<ConfidenceView> confidence = new List<ConfidenceView>();
     }
 
     public class HistoryArea {
@@ -188,6 +274,10 @@ public with sharing class CertStudyController {
         @AuraEnabled public List<HistoryArea> weakAreas = new List<HistoryArea>();
         @AuraEnabled public List<HistorySession> sessions = new List<HistorySession>();
         @AuraEnabled public List<StudyLinkView> suggestedLinks = new List<StudyLinkView>(); // every link ever shown, newest first
+        @AuraEnabled public Integer typedMisses = 0;
+        @AuraEnabled public List<TrapView> traps = new List<TrapView>();
+        @AuraEnabled public List<ConfidenceView> confidence = new List<ConfidenceView>();
+        @AuraEnabled public List<MissedView> sureWrong = new List<MissedView>();
     }
 
     public class DetailView {
@@ -403,6 +493,11 @@ public with sharing class CertStudyController {
         @AuraEnabled public List<TrendCellView> cells = new List<TrendCellView>();
         @AuraEnabled public String changeText;
         @AuraEnabled public String direction; // up, down, same or none
+        // practice vs the real exam (v0.16.0)
+        @AuraEnabled public String practiceSinceText; // e.g. "82% (17)" or "-"
+        @AuraEnabled public String practiceAllText;
+        @AuraEnabled public String gapText;           // practice since minus latest exam score, e.g. "+21 points"
+        @AuraEnabled public Boolean bigGap = false;   // practice is 15+ points above the real exam
     }
 
     public class TrendView {
@@ -411,6 +506,17 @@ public with sharing class CertStudyController {
         @AuraEnabled public Boolean passingEstimated;
         @AuraEnabled public List<TrendAttemptView> attempts = new List<TrendAttemptView>();
         @AuraEnabled public List<TrendSectionView> sections = new List<TrendSectionView>();
+        @AuraEnabled public String practiceSinceLabel; // column heading, e.g. "Practice since Dec 2, 2026"
+        @AuraEnabled public String gapNote;
+    }
+
+    /** Practice this many points above the real exam score in a section flags a likely realism gap. */
+    public static final Integer BIG_GAP_POINTS = 15;
+    /** Fewer practice answers than this in a section: no gap is shown (too little evidence). */
+    public static final Integer GAP_MIN_ANSWERS = 5;
+
+    private static String practiceText(CertStudyService.PracticeCell c) {
+        return c.answered == 0 ? '-' : c.pct() + '% (' + c.answered + ')';
     }
 
     /** How each section moved across the learner's saved attempts at one exam (oldest first). */
@@ -454,8 +560,22 @@ public with sharing class CertStudyController {
                     sv.direction = 'same';
                     sv.changeText = 'no change';
                 }
+                sv.practiceSinceText = practiceText(s.practiceSince);
+                sv.practiceAllText = practiceText(s.practiceAll);
+                if (s.latest != null && s.practiceSince.answered >= GAP_MIN_ANSWERS) {
+                    Decimal gap = s.practiceSince.pct() - s.latest;
+                    Integer g = gap.setScale(0, RoundingMode.HALF_UP).intValue();
+                    sv.gapText = (g > 0 ? '+' : '') + g + ' points';
+                    sv.bigGap = g >= BIG_GAP_POINTS;
+                } else {
+                    sv.gapText = '';
+                }
                 v.sections.add(sv);
             }
+            v.practiceSinceLabel = t.practiceSince == null ? 'Practice' : 'Practice since ' + dateLabel(t.practiceSince);
+            v.gapNote = 'Gap = practice since your latest attempt minus that attempt\'s score (shown once you have '
+                + GAP_MIN_ANSWERS + '+ practice answers in a section). Practice ' + BIG_GAP_POINTS
+                + '+ points above the real exam means practice is easier than the exam there: use Test mode and read each question literally.';
             return v;
         } catch (Exception e) {
             throw wrap(e);
@@ -733,7 +853,7 @@ public with sharing class CertStudyController {
     }
 
     @AuraEnabled
-    public static GradeView submitAnswer(List<String> letters) {
+    public static GradeView submitAnswer(List<String> letters, String confidence) {
         try {
             Study_Session__c s = CertStudyService.activeSession(CertStudyService.resolveUserKey(null));
             GradeView g = new GradeView();
@@ -746,7 +866,7 @@ public with sharing class CertStudyController {
                 if (String.isNotBlank(l)) chosen.add(l.trim().toUpperCase());
             }
             chosen.sort();
-            CertStudyService.GradeOutcome res = CertStudyService.gradeCore(s, chosen, false);
+            CertStudyService.GradeOutcome res = CertStudyService.gradeCore(s, chosen, false, confidence, false);
             g.status = res.status;
             g.isCorrect = res.isCorrect;
             g.chosen = res.chosen;
@@ -800,14 +920,10 @@ public with sharing class CertStudyController {
                 a.pct = st.pct();
                 v.areas.add(a);
             }
-            for (Answer__c a : d.missed) {
-                MissedView m = new MissedView();
-                m.stem = a.Question__r.Stem__c;
-                m.correctAnswer = describe(a.Question__r.Options_JSON__c, a.Question__r.Correct_JSON__c);
-                m.yourAnswer = a.User_Answer__c;
-                m.feedback = a.Question__r.Feedback_MD__c;
-                v.missed.add(m);
-            }
+            for (Answer__c a : d.missed) v.missed.add(toMissed(a));
+            CertStudyService.Insights ins = CertStudyService.insights(null, d.session.Id);
+            v.traps = toTrapViews(ins.traps);
+            v.confidence = toConfidenceViews(ins.confidence);
             Set<String> weak = new Set<String>();
             for (CertStudyService.AreaStat st : d.areas) {
                 if (st.total > 0 && st.pct() < WEAK_SECTION_PCT && !String.isBlank(st.domain)) weak.add(st.domain);
@@ -960,6 +1076,11 @@ public with sharing class CertStudyController {
                 if (h.weakAreas.size() >= WEAK_AREAS_SHOWN) break;
                 h.weakAreas.add(sorted.get(k));
             }
+            CertStudyService.Insights ins = CertStudyService.insights(key, null);
+            h.typedMisses = ins.typedMisses;
+            h.traps = toTrapViews(ins.traps);
+            h.confidence = toConfidenceViews(ins.confidence);
+            for (Answer__c a : ins.sureWrong) h.sureWrong.add(toMissed(a));
             for (User_Study_Link__c u : CertStudyService.suggestedLinksFor(UserInfo.getUserId())) {
                 StudyLinkView sv = new StudyLinkView();
                 sv.title = u.Study_Link__r.Title__c;
@@ -1044,7 +1165,7 @@ public with sharing class CertStudyController {
 
     /** Records the answer without revealing correctness; returns the next question, or the result when done. */
     @AuraEnabled
-    public static SessionView submitTestAnswer(List<String> letters) {
+    public static SessionView submitTestAnswer(List<String> letters, Boolean markForReview) {
         try {
             Study_Session__c s = CertStudyService.activeSession(CertStudyService.resolveUserKey(null));
             SessionView v = new SessionView();
@@ -1055,7 +1176,7 @@ public with sharing class CertStudyController {
                     if (String.isNotBlank(l)) chosen.add(l.trim().toUpperCase());
                 }
                 chosen.sort();
-                CertStudyService.GradeOutcome g = CertStudyService.gradeCore(s, chosen, false);
+                CertStudyService.GradeOutcome g = CertStudyService.gradeCore(s, chosen, false, null, markForReview == true);
                 if (g.status == 'invalid') v.error = 'Please pick the required number of options.';
             }
             fillSession(v, s, true);
@@ -1151,11 +1272,12 @@ public with sharing class CertStudyController {
         v.timeLimitMin = s.Time_Limit_Min__c == null ? null : s.Time_Limit_Min__c.intValue();
         v.questionTarget = s.Question_Target__c == null ? null : s.Question_Target__c.intValue();
         Boolean timeUp = CertStudyService.isTimeUp(s);
-        if (timeUp || (v.questionTarget != null && v.answered >= v.questionTarget)) {
+        if (timeUp) {
             v.hasActiveSession = false;
             v.testResult = toResultView(CertStudyService.finishTest(s, timeUp));
             return;
         }
+        v.allAnswered = v.questionTarget != null && v.answered >= v.questionTarget;
         Set<String> testCodes = CertStudyService.sessionCodes(s);
         for (Cert__c c : [
             SELECT Name, Is_Aggregate__c, Num_Questions__c, Duration_Min__c, Passing_Score__c, Domains_JSON__c
@@ -1170,11 +1292,106 @@ public with sharing class CertStudyController {
             v.certs.add(o);
         }
         v.isPaused = s.Paused__c == true;
+        if (v.allAnswered && !v.isPaused) {
+            // Like the real exam: after the last question comes the review screen; the learner finishes from there.
+            fillReview(v, s);
+            return;
+        }
         Question__c q = CertStudyService.testQuestion(s, v.answered);
-        if (q != null) v.question = toView(q, v.answered + 1, new Set<String>(), false);
-        else v.waitMessage = CertStudyService.waitMessage(testCodes);
+        if (q != null) {
+            v.question = toView(q, v.answered + 1, new Set<String>(), false);
+            v.question.difficulty = null; // the real exam shows no difficulty
+        } else {
+            v.waitMessage = CertStudyService.waitMessage(testCodes);
+        }
         v.elapsedSeconds = CertStudyService.elapsedSeconds(s);
         v.clockRunning = s.Resumed_At__c != null;
+        v.markedCount = CertStudyService.markedCount(s.Id); // without sharing: external users can't read Answer__c
+    }
+
+    private static void fillReview(SessionView v, Study_Session__c s) {
+        CertStudyService.runClockForReview(s);
+        v.reviewMode = true;
+        v.markedCount = 0;
+        for (CertStudyService.ReviewItem r : CertStudyService.testReview(s)) {
+            ReviewItemView rv = new ReviewItemView();
+            rv.answerId = String.valueOf(r.answerId);
+            rv.position = r.position;
+            rv.answer = r.answer;
+            rv.marked = r.marked;
+            rv.preview = r.preview;
+            if (r.marked) v.markedCount++;
+            v.review.add(rv);
+        }
+        v.elapsedSeconds = CertStudyService.elapsedSeconds(s);
+        v.clockRunning = s.Resumed_At__c != null;
+    }
+
+    private static Study_Session__c activeTest() {
+        Study_Session__c s = CertStudyService.activeSession(CertStudyService.resolveUserKey(null));
+        return s != null && CertStudyService.isTest(s) ? s : null;
+    }
+
+    /** The review screen: every answered question with its answer and mark. Available any time during a test. */
+    @AuraEnabled
+    public static SessionView getTestReview() {
+        try {
+            Study_Session__c s = activeTest();
+            SessionView v = new SessionView();
+            if (s == null) return v;
+            fillSession(v, s, false);
+            if (v.testResult == null && !v.reviewMode) {
+                v.question = null;
+                fillReview(v, s);
+            }
+            return v;
+        } catch (Exception e) {
+            throw wrap(e);
+        }
+    }
+
+    /** Opens one answered test question from the review screen, with the learner's current answer. */
+    @AuraEnabled
+    public static ReviewQuestionView getReviewQuestion(String answerId) {
+        try {
+            Study_Session__c s = activeTest();
+            ReviewQuestionView r = new ReviewQuestionView();
+            if (s == null) return r;
+            Answer__c a = CertStudyService.reviewAnswer(s, answerId);
+            Integer position = 0;
+            for (CertStudyService.ReviewItem item : CertStudyService.testReview(s)) {
+                if (item.answerId == a.Id) position = item.position;
+            }
+            r.answerId = String.valueOf(a.Id);
+            r.position = position;
+            r.question = toView(a.Question__r, position, new Set<String>(), false);
+            r.question.difficulty = null;
+            r.chosen = String.isBlank(a.User_Answer__c) ? new List<String>() : a.User_Answer__c.split(',');
+            r.marked = a.Marked_For_Review__c == true;
+            r.elapsedSeconds = CertStudyService.elapsedSeconds(s);
+            r.clockRunning = s.Resumed_At__c != null;
+            return r;
+        } catch (Exception e) {
+            throw wrap(e);
+        }
+    }
+
+    /** Saves a changed answer and/or mark from the review screen and returns the updated review screen. */
+    @AuraEnabled
+    public static SessionView saveReviewAnswer(String answerId, List<String> letters, Boolean marked) {
+        try {
+            Study_Session__c s = activeTest();
+            SessionView v = new SessionView();
+            if (s == null) return v;
+            List<String> chosen = new List<String>();
+            for (String l : letters == null ? new List<String>() : letters) {
+                if (String.isNotBlank(l)) chosen.add(l.trim().toUpperCase());
+            }
+            if (!CertStudyService.isTimeUp(s)) CertStudyService.changeTestAnswer(s, answerId, chosen, marked);
+            return getTestReview();
+        } catch (Exception e) {
+            throw wrap(e);
+        }
     }
 
     private static TestResultView toResultView(CertStudyService.TestResult r) {
@@ -1209,14 +1426,7 @@ public with sharing class CertStudyController {
             t.domains.add(dv);
         }
         t.recommendations = r.recommendations;
-        for (Answer__c a : r.missed) {
-            MissedView m = new MissedView();
-            m.stem = a.Question__r.Stem__c;
-            m.correctAnswer = describe(a.Question__r.Options_JSON__c, a.Question__r.Correct_JSON__c);
-            m.yourAnswer = a.User_Answer__c;
-            m.feedback = a.Question__r.Feedback_MD__c;
-            t.missed.add(m);
-        }
+        for (Answer__c a : r.missed) t.missed.add(toMissed(a));
         Set<String> weak = new Set<String>();
         for (DomainView dv : t.domains) if (dv.answered > 0 && dv.likelyPass != true) weak.add(dv.name);
         Set<Id> certIds = new Set<Id>();

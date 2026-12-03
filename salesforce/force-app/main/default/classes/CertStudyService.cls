@@ -26,6 +26,12 @@ public without sharing class CertStudyService {
     public static final String MODE_TEST = 'Test';
     /** Ready questions kept per cert; larger while someone is taking a test on it. */
     public static final Integer TEST_POOL_TARGET = 10;
+    /** Tests serve only questions at this difficulty or above (v0.16.0); practice still starts at 1. */
+    public static final Integer TEST_MIN_DIFFICULTY = 2;
+    /** Weak-area focus: questions carrying the learner's most-chosen trap type are this much likelier to be served. */
+    public static final Decimal FOCUS_TRAP_BOOST = 2.0;
+    /** Typed misses needed before a learner's top trap is used for focus. */
+    public static final Integer FOCUS_TRAP_MIN_MISSES = 5;
     public static final Integer DEFAULT_TEST_QUESTIONS = 60;
     /** Like the real exam, a test delivers this many extra questions that do not count toward the score. */
     public static final Integer UNSCORED_PER_TEST = 5;
@@ -342,6 +348,9 @@ public without sharing class CertStudyService {
         public String name;
         public List<Decimal> pcts = new List<Decimal>(); // one per attempt, null where that attempt did not report it
         public Decimal change;                            // latest minus the previous reported score, null if fewer than two
+        public Decimal latest;                            // latest reported real-exam score
+        public PracticeCell practiceSince = new PracticeCell(); // practice since the latest attempt
+        public PracticeCell practiceAll = new PracticeCell();   // all-time practice (Practice and Test answers)
     }
 
     public class Trend {
@@ -350,6 +359,15 @@ public without sharing class CertStudyService {
         public Boolean passingEstimated = false;
         public List<TrendAttempt> attempts = new List<TrendAttempt>();
         public List<TrendSection> sections = new List<TrendSection>();
+        /** Practice answers on this cert since the latest attempt's date (all time when there is no attempt). */
+        public Date practiceSince;
+    }
+
+    /** Practice accuracy beside the real exam for one section (v0.16.0). */
+    public class PracticeCell {
+        public Integer answered = 0;
+        public Integer correct = 0;
+        public Integer pct() { return CertStudyService.pct(correct, answered); }
     }
 
     /**
@@ -416,9 +434,43 @@ public without sharing class CertStudyService {
                 }
             }
             if (latestPct != null && priorPct != null) s.change = latestPct - priorPct;
+            s.latest = latestPct;
             t.sections.add(s);
         }
+        addPracticeToTrend(t, userId, certCode);
         return t;
+    }
+
+    /** Fills each section's practice accuracy (all time and since the latest attempt) from the learner's answers. */
+    private static void addPracticeToTrend(Trend t, Id userId, String certCode) {
+        if (t.sections.isEmpty() || userId == null) return;
+        Date since = null;
+        for (TrendAttempt a : t.attempts) {
+            if (a.takenOn != null && (since == null || a.takenOn > since)) since = a.takenOn;
+        }
+        t.practiceSince = since;
+        DateTime sinceTime = since == null ? null : DateTime.newInstance(since, Time.newInstance(0, 0, 0, 0)).addDays(1);
+        Map<String, TrendSection> byName = new Map<String, TrendSection>();
+        for (TrendSection s : t.sections) byName.put(s.name, s);
+        for (AggregateResult ar : [
+            SELECT Question__r.Domain__c d, Is_Correct__c ok, DAY_ONLY(Answered_At__c) answeredDay, COUNT(Id) n
+            FROM Answer__c
+            WHERE Study_Session__r.User__c = :userId AND Question__r.Cert__r.Cert_Code__c = :certCode
+                AND Question__r.Domain__c != null AND Is_Unscored__c = false
+            GROUP BY Question__r.Domain__c, Is_Correct__c, DAY_ONLY(Answered_At__c)
+        ]) {
+            TrendSection s = byName.get((String) ar.get('d'));
+            if (s == null) continue;
+            Integer n = (Integer) ar.get('n');
+            Boolean ok = (Boolean) ar.get('ok') == true;
+            s.practiceAll.answered += n;
+            if (ok) s.practiceAll.correct += n;
+            Date answeredDay = (Date) ar.get('answeredDay');
+            if (sinceTime == null || (answeredDay != null && answeredDay >= sinceTime.date())) {
+                s.practiceSince.answered += n;
+                if (ok) s.practiceSince.correct += n;
+            }
+        }
     }
 
     // -------------------------------- exam section scores (after a failed exam)
@@ -1121,6 +1173,7 @@ public without sharing class CertStudyService {
             if (!weights.isEmpty()) {
                 s.Focus_Weak_Areas__c = true;
                 s.Domain_Weights_JSON__c = JSON.serialize(weights);
+                s.Focus_Trap__c = topTrap(key);
             }
         }
         insert s;
@@ -1150,6 +1203,13 @@ public without sharing class CertStudyService {
      * learner picking the same letter twice in a row is never silently ignored.
      */
     public static GradeOutcome gradeCore(Study_Session__c s, List<String> chosen, Boolean guardDuplicates) {
+        return gradeCore(s, chosen, guardDuplicates, null, false);
+    }
+
+    /** confidence: Sure, Unsure or Guess (Practice; anything else is stored blank). markForReview: Test only. */
+    public static GradeOutcome gradeCore(
+        Study_Session__c s, List<String> chosen, Boolean guardDuplicates, String confidence, Boolean markForReview
+    ) {
         GradeOutcome out = new GradeOutcome();
         out.chosen = chosen == null ? new List<String>() : chosen;
 
@@ -1195,6 +1255,9 @@ public without sharing class CertStudyService {
             User_Answer__c = chosenKey,
             Is_Correct__c = out.isCorrect,
             Is_Unscored__c = unscored,
+            Confidence__c = normalizeConfidence(confidence),
+            Marked_For_Review__c = markForReview == true,
+            Trap_Types__c = out.isCorrect ? null : trapTypes(q, out.chosen, out.correct),
             Answered_At__c = DateTime.now()
         );
         q.Status__c = 'Answered';
@@ -1212,7 +1275,7 @@ public without sharing class CertStudyService {
     public static Study_Session__c latestSession(String key) {
         List<Study_Session__c> sessions = [
             SELECT Id, Cert_Codes__c, Status__c, Started_At__c, Mode__c, Question_Target__c, Unscored_Positions__c, Timer_Mode__c, Time_Limit_Min__c, Elapsed_Seconds__c, Resumed_At__c, Paused__c, Completed_At__c,
-                Min_Difficulty__c, Focus_Weak_Areas__c, Domain_Weights_JSON__c
+                Min_Difficulty__c, Focus_Weak_Areas__c, Domain_Weights_JSON__c, Focus_Trap__c
             FROM Study_Session__c
             WHERE User_Key__c = :key
             ORDER BY Started_At__c DESC
@@ -1254,7 +1317,7 @@ public without sharing class CertStudyService {
         out.session = s;
         Map<String, AreaStat> byArea = new Map<String, AreaStat>();
         for (Answer__c a : [
-            SELECT Is_Correct__c, User_Answer__c, Question__r.Stem__c, Question__r.Domain__c,
+            SELECT Is_Correct__c, User_Answer__c, Confidence__c, Trap_Types__c, Question__r.Stem__c, Question__r.Domain__c,
                 Question__r.Correct_JSON__c, Question__r.Options_JSON__c, Question__r.Feedback_MD__c,
                 Question__r.Cert__r.Name
             FROM Answer__c
@@ -1408,6 +1471,7 @@ public without sharing class CertStudyService {
             Cert_Codes__c = ';' + c.Id + ';',
             Mode__c = MODE_TEST,
             Status__c = ACTIVE,
+            Min_Difficulty__c = TEST_MIN_DIFFICULTY,
             Question_Target__c = delivered,
             Unscored_Positions__c = pickUnscored(delivered),
             Time_Limit_Min__c = c.Duration_Min__c != null ? c.Duration_Min__c : DEFAULT_TEST_MINUTES,
@@ -1572,7 +1636,7 @@ public without sharing class CertStudyService {
         }
         Integer scoredAnswered = 0;
         for (Answer__c a : [
-            SELECT Is_Correct__c, Is_Unscored__c, User_Answer__c, Question__r.Stem__c, Question__r.Domain__c,
+            SELECT Is_Correct__c, Is_Unscored__c, User_Answer__c, Confidence__c, Trap_Types__c, Question__r.Stem__c, Question__r.Domain__c,
                 Question__r.Correct_JSON__c, Question__r.Options_JSON__c, Question__r.Feedback_MD__c,
                 Question__r.Cert__r.Name
             FROM Answer__c WHERE Study_Session__c = :s.Id ORDER BY Answered_At__c
@@ -1665,6 +1729,10 @@ public without sharing class CertStudyService {
             WHERE Status__c = :ACTIVE AND Mode__c = :MODE_PRACTICE AND Cert_Codes__c LIKE :likeTerm
         ]) {
             mins.add(clampDifficulty(s.Min_Difficulty__c == null ? null : s.Min_Difficulty__c.intValue()));
+        }
+        // Tests only serve difficulty TEST_MIN_DIFFICULTY and up, so an active test needs its own claimable depth.
+        if ([SELECT COUNT() FROM Study_Session__c WHERE Status__c = :ACTIVE AND Mode__c = :MODE_TEST AND Cert_Codes__c LIKE :likeTerm] > 0) {
+            mins.add(TEST_MIN_DIFFICULTY);
         }
         List<Integer> ordered = new List<Integer>(mins);
         ordered.sort();
@@ -1880,7 +1948,7 @@ public without sharing class CertStudyService {
     public static Study_Session__c activeSession(String key) {
         List<Study_Session__c> rows = [
             SELECT Id, Cert_Codes__c, Status__c, Started_At__c, Mode__c, Question_Target__c, Unscored_Positions__c, Timer_Mode__c, Time_Limit_Min__c, Elapsed_Seconds__c, Resumed_At__c, Paused__c, Completed_At__c,
-                Min_Difficulty__c, Focus_Weak_Areas__c, Domain_Weights_JSON__c FROM Study_Session__c
+                Min_Difficulty__c, Focus_Weak_Areas__c, Domain_Weights_JSON__c, Focus_Trap__c FROM Study_Session__c
             WHERE User_Key__c = :key AND Status__c = :ACTIVE
             ORDER BY Started_At__c DESC LIMIT 1
         ];
@@ -1890,7 +1958,7 @@ public without sharing class CertStudyService {
     private static Question__c currentQuestion(Id sessionId) {
         List<Question__c> rows = [
             SELECT Id, Stem__c, Options_JSON__c, Correct_JSON__c, Feedback_MD__c, Domain__c,
-                Difficulty__c, Format__c, Cert__c, Cert__r.Name
+                Difficulty__c, Format__c, Cert__c, Cert__r.Name, Generation_Meta_JSON__c
             FROM Question__c
             WHERE Study_Session__c = :sessionId AND Status__c = 'Served'
             ORDER BY Served_At__c DESC LIMIT 1
@@ -1916,7 +1984,7 @@ public without sharing class CertStudyService {
     private static Question__c claimFromPool(Id sessionId, Set<String> codes) {
         List<Study_Session__c> sess = [
             SELECT Id, Mode__c, Question_Target__c, Cert_Codes__c, Min_Difficulty__c,
-                Focus_Weak_Areas__c, Domain_Weights_JSON__c, User_Key__c
+                Focus_Weak_Areas__c, Domain_Weights_JSON__c, Focus_Trap__c, User_Key__c
             FROM Study_Session__c WHERE Id = :sessionId
         ];
         if (!sess.isEmpty() && isTest(sess[0])) return claimForTest(sess[0], codes);
@@ -1929,6 +1997,8 @@ public without sharing class CertStudyService {
         Map<String, Map<String, Decimal>> focusMap = (!sess.isEmpty() && sess[0].Focus_Weak_Areas__c == true)
             ? parseFocusWeights(sess[0].Domain_Weights_JSON__c)
             : new Map<String, Map<String, Decimal>>();
+        String focusTrap = (!sess.isEmpty() && sess[0].Focus_Weak_Areas__c == true) ? sess[0].Focus_Trap__c : null;
+        Boolean weighted = !focusMap.isEmpty() || String.isNotBlank(focusTrap);
         Integer recentLimit = focusMap.isEmpty() ? 3 : 1;
         Set<String> recentDomains = new Set<String>();
         Id lastCert = null;
@@ -1945,7 +2015,7 @@ public without sharing class CertStudyService {
             new List<Question__c>(), new List<Question__c>(), new List<Question__c>(), new List<Question__c>()
         };
         for (Question__c c : [
-            SELECT Id, Domain__c, Cert__c, Cert__r.Cert_Code__c FROM Question__c
+            SELECT Id, Domain__c, Cert__c, Cert__r.Cert_Code__c, Generation_Meta_JSON__c FROM Question__c
             WHERE Study_Session__c = null AND Status__c = 'Ready' AND Cert__r.Cert_Code__c IN :codes
                 AND (Difficulty__c >= :minD OR Difficulty__c = :unratedMatch)
             LIMIT 200
@@ -1957,8 +2027,8 @@ public without sharing class CertStudyService {
         }
         List<Question__c> candidates = new List<Question__c>();
         for (List<Question__c> b : buckets) {
-            if (focusMap.isEmpty()) shuffleRecords(b);
-            else weightedShuffleRecords(b, focusMap);
+            if (!weighted) shuffleRecords(b);
+            else weightedShuffleRecords(b, focusMap, focusTrap);
             candidates.addAll(b);
         }
         Question__c fresh = lockAndClaim(sessionId, candidates);
@@ -2000,16 +2070,270 @@ public without sharing class CertStudyService {
         else weightedShuffleRecords(candidates, focusMap);
         Question__c o = [
             SELECT Id, Cert__c, Stem__c, Format__c, Difficulty__c, Domain__c, Style__c,
-                Options_JSON__c, Correct_JSON__c, Feedback_MD__c
+                Options_JSON__c, Correct_JSON__c, Feedback_MD__c, Generation_Meta_JSON__c
             FROM Question__c WHERE Id = :candidates[0].Id
         ];
         insert new Question__c(
             Cert__c = o.Cert__c, Stem__c = o.Stem__c, Format__c = o.Format__c, Difficulty__c = o.Difficulty__c,
             Domain__c = o.Domain__c, Style__c = o.Style__c, Options_JSON__c = o.Options_JSON__c,
             Correct_JSON__c = o.Correct_JSON__c, Feedback_MD__c = o.Feedback_MD__c,
+            Generation_Meta_JSON__c = o.Generation_Meta_JSON__c,
             Source_Question__c = o.Id, Study_Session__c = s.Id, Status__c = 'Served', Served_At__c = DateTime.now()
         );
         return currentQuestion(s.Id);
+    }
+
+    // ------------------------------------------------ traps and confidence (v0.16.0)
+
+    public static final Set<String> CONFIDENCE_VALUES = new Set<String>{ 'Sure', 'Unsure', 'Guess' };
+
+    /** Learner-facing names for the distractor types written by the generator (exam-voice rule 12). */
+    public static final Map<String, String> TRAP_LABELS = new Map<String, String>{
+        'expert' => 'The "what I would really build" answer: workable, but more than the question asks',
+        'heavier-tool' => 'A heavier tool than needed, such as Flow or code where a simpler feature fits',
+        'code' => 'A code solution where a declarative one fits',
+        'legacy' => 'A legacy or retired feature',
+        'violates-constraint' => 'An answer that breaks a constraint stated in the question',
+        'wrong-purpose' => 'A real feature that solves a different problem',
+        'misstated-behavior' => 'A wrong description of how a feature works',
+        'impossible' => 'Something the platform does not allow',
+        'mislabeled' => 'The right feature paired with the wrong pattern or name'
+    };
+
+    public static String trapLabel(String trapType) {
+        return TRAP_LABELS.containsKey(trapType) ? TRAP_LABELS.get(trapType) : trapType;
+    }
+
+    public static String normalizeConfidence(String c) {
+        if (String.isBlank(c)) return null;
+        for (String v : CONFIDENCE_VALUES) {
+            if (v.equalsIgnoreCase(c.trim())) return v;
+        }
+        return null;
+    }
+
+    /** Final option key -> distractor type from a question's Generation_Meta_JSON__c; empty for older questions. */
+    public static Map<String, Object> distractorTypes(String metaJson) {
+        if (String.isBlank(metaJson)) return new Map<String, Object>();
+        try {
+            Object t = ((Map<String, Object>) JSON.deserializeUntyped(metaJson)).get('distractor_types');
+            return t instanceof Map<String, Object> ? (Map<String, Object>) t : new Map<String, Object>();
+        } catch (Exception e) {
+            return new Map<String, Object>();
+        }
+    }
+
+    /** Distractor types of the wrong options a learner chose, ";"-separated; null when none are known. */
+    public static String trapTypes(Question__c q, List<String> chosen, List<String> correct) {
+        Map<String, Object> types = distractorTypes(q.Generation_Meta_JSON__c);
+        if (types.isEmpty() || chosen == null) return null;
+        Set<String> right = new Set<String>(correct == null ? new List<String>() : correct);
+        List<String> out = new List<String>();
+        for (String k : chosen) {
+            if (right.contains(k) || types.get(k) == null) continue;
+            String t = String.valueOf(types.get(k));
+            if (t != 'correct' && !out.contains(t)) out.add(t);
+        }
+        return out.isEmpty() ? null : String.join(out, ';').abbreviate(255);
+    }
+
+    public class TrapStat {
+        public String trapType;
+        public String label;
+        public Integer count = 0;
+        public Integer pct = 0; // share of typed misses
+    }
+
+    public class ConfidenceStat {
+        public String level;
+        public Integer answered = 0;
+        public Integer correct = 0;
+        public Integer pct() { return CertStudyService.pct(correct, answered); }
+    }
+
+    public class Insights {
+        public Integer typedMisses = 0; // misses on questions whose wrong options carry a type
+        public List<TrapStat> traps = new List<TrapStat>();
+        public List<ConfidenceStat> confidence = new List<ConfidenceStat>();
+        public List<Answer__c> sureWrong = new List<Answer__c>(); // newest first
+    }
+
+    public static final Integer SURE_WRONG_SHOWN = 10;
+
+    /** All-time trap and confidence picture for a learner (sessionId null) or for one session. */
+    public static Insights insights(String key, Id sessionId) {
+        Insights out = new Insights();
+        if (String.isBlank(key) && sessionId == null) return out;
+        Map<String, TrapStat> byType = new Map<String, TrapStat>();
+        List<Answer__c> misses = sessionId == null
+            ? [SELECT Trap_Types__c FROM Answer__c WHERE Study_Session__r.User_Key__c = :key AND Is_Correct__c = false AND Trap_Types__c != null LIMIT 5000]
+            : [SELECT Trap_Types__c FROM Answer__c WHERE Study_Session__c = :sessionId AND Is_Correct__c = false AND Trap_Types__c != null];
+        for (Answer__c a : misses) {
+            out.typedMisses++;
+            for (String t : a.Trap_Types__c.split(';')) {
+                if (String.isBlank(t)) continue;
+                if (!byType.containsKey(t)) {
+                    TrapStat st = new TrapStat();
+                    st.trapType = t;
+                    st.label = trapLabel(t);
+                    byType.put(t, st);
+                }
+                byType.get(t).count++;
+            }
+        }
+        List<TrapStat> sorted = byType.values();
+        for (Integer i = 0; i < sorted.size(); i++) {
+            for (Integer j = i + 1; j < sorted.size(); j++) {
+                if (sorted[j].count > sorted[i].count) {
+                    TrapStat tmp = sorted[i];
+                    sorted[i] = sorted[j];
+                    sorted[j] = tmp;
+                }
+            }
+        }
+        for (TrapStat st : sorted) {
+            st.pct = pct(st.count, out.typedMisses);
+            out.traps.add(st);
+        }
+
+        Map<String, ConfidenceStat> byLevel = new Map<String, ConfidenceStat>();
+        for (String level : new List<String>{ 'Sure', 'Unsure', 'Guess' }) {
+            ConfidenceStat c = new ConfidenceStat();
+            c.level = level;
+            byLevel.put(level, c);
+        }
+        List<AggregateResult> rows = sessionId == null
+            ? [SELECT Confidence__c lvl, Is_Correct__c ok, COUNT(Id) n FROM Answer__c
+               WHERE Study_Session__r.User_Key__c = :key AND Confidence__c != null GROUP BY Confidence__c, Is_Correct__c]
+            : [SELECT Confidence__c lvl, Is_Correct__c ok, COUNT(Id) n FROM Answer__c
+               WHERE Study_Session__c = :sessionId AND Confidence__c != null GROUP BY Confidence__c, Is_Correct__c];
+        for (AggregateResult ar : rows) {
+            ConfidenceStat c = byLevel.get(normalizeConfidence((String) ar.get('lvl')));
+            if (c == null) continue;
+            Integer n = (Integer) ar.get('n');
+            c.answered += n;
+            if ((Boolean) ar.get('ok') == true) c.correct += n;
+        }
+        for (String level : new List<String>{ 'Sure', 'Unsure', 'Guess' }) {
+            if (byLevel.get(level).answered > 0) out.confidence.add(byLevel.get(level));
+        }
+        if (sessionId == null) {
+            Integer shown = SURE_WRONG_SHOWN;
+            out.sureWrong = [
+                SELECT Is_Correct__c, User_Answer__c, Confidence__c, Trap_Types__c, Question__r.Stem__c,
+                    Question__r.Correct_JSON__c, Question__r.Options_JSON__c, Question__r.Feedback_MD__c, Question__r.Cert__r.Name
+                FROM Answer__c
+                WHERE Study_Session__r.User_Key__c = :key AND Confidence__c = 'Sure' AND Is_Correct__c = false
+                ORDER BY Answered_At__c DESC
+                LIMIT :shown
+            ];
+        }
+        return out;
+    }
+
+    /** The trap type that has caught this learner most, once there are enough typed misses; else null. */
+    public static String topTrap(String key) {
+        Insights i = insights(key, null);
+        if (i.typedMisses < FOCUS_TRAP_MIN_MISSES || i.traps.isEmpty()) return null;
+        return i.traps[0].trapType;
+    }
+
+    // ------------------------------------------------ test review (v0.16.0)
+
+    public class ReviewItem {
+        public Id answerId;
+        public Integer position;
+        public String answer;
+        public Boolean marked = false;
+        public String preview;
+    }
+
+    /** Answered questions of a test in the order they were shown, with the current answer and mark. */
+    public static List<ReviewItem> testReview(Study_Session__c s) {
+        List<ReviewItem> out = new List<ReviewItem>();
+        Integer n = 0;
+        for (Answer__c a : [
+            SELECT Id, User_Answer__c, Marked_For_Review__c, Question__r.Stem__c
+            FROM Answer__c WHERE Study_Session__c = :s.Id ORDER BY Answered_At__c ASC, CreatedDate ASC, Id ASC
+        ]) {
+            n++;
+            ReviewItem r = new ReviewItem();
+            r.answerId = a.Id;
+            r.position = n;
+            r.answer = a.User_Answer__c;
+            r.marked = a.Marked_For_Review__c == true;
+            r.preview = CertStudyGenerator.stemWithoutFences(a.Question__r.Stem__c).normalizeSpace().abbreviate(110);
+            out.add(r);
+        }
+        return out;
+    }
+
+    private static Answer__c ownTestAnswer(Study_Session__c s, String answerId) {
+        Id aid;
+        try {
+            aid = Id.valueOf(answerId);
+        } catch (Exception e) {
+            throw new ServiceException('That question was not found in this test.');
+        }
+        List<Answer__c> rows = [
+            SELECT Id, User_Answer__c, Is_Correct__c, Trap_Types__c, Marked_For_Review__c, Question__c, Question__r.Id, Question__r.Stem__c,
+                Question__r.Options_JSON__c, Question__r.Correct_JSON__c, Question__r.Feedback_MD__c,
+                Question__r.Domain__c, Question__r.Difficulty__c, Question__r.Format__c, Question__r.Cert__c,
+                Question__r.Cert__r.Name, Question__r.Generation_Meta_JSON__c
+            FROM Answer__c WHERE Id = :aid AND Study_Session__c = :s.Id
+        ];
+        if (rows.isEmpty()) throw new ServiceException('That question was not found in this test.');
+        return rows[0];
+    }
+
+    /** One answered test question for the review screen (never with the key or explanations). */
+    public static Answer__c reviewAnswer(Study_Session__c s, String answerId) {
+        if (!isTest(s) || s.Status__c != ACTIVE) throw new ServiceException('Answers can only be reviewed while the test is running.');
+        return ownTestAnswer(s, answerId);
+    }
+
+    /**
+     * Changes an answer and/or its review mark while the test is running and time remains. chosen null or empty
+     * keeps the current answer (only the mark changes). Correctness and trap types are recomputed.
+     */
+    public static void changeTestAnswer(Study_Session__c s, String answerId, List<String> chosen, Boolean marked) {
+        if (!isTest(s) || s.Status__c != ACTIVE) throw new ServiceException('Answers can only be changed while the test is running.');
+        if (isTimeUp(s)) throw new ServiceException('Time is up, so answers can no longer be changed.');
+        Answer__c a = ownTestAnswer(s, answerId);
+        if (chosen != null && !chosen.isEmpty()) {
+            Question__c q = a.Question__r;
+            Set<String> validKeys = new Set<String>();
+            for (Map<String, String> o : options(q)) validKeys.add(o.get('key'));
+            List<String> correct = correctKeys(q);
+            if (!validKeys.containsAll(chosen) || chosen.size() != correct.size()) {
+                throw new ServiceException('Please pick the required number of options.');
+            }
+            List<String> sortedChoice = new List<String>(chosen);
+            sortedChoice.sort();
+            Boolean ok = new Set<String>(sortedChoice).equals(new Set<String>(correct));
+            a.User_Answer__c = String.join(sortedChoice, ',');
+            a.Is_Correct__c = ok;
+            a.Trap_Types__c = ok ? null : trapTypes(q, sortedChoice, correct);
+        }
+        if (marked != null) a.Marked_For_Review__c = marked;
+        update new Answer__c(
+            Id = a.Id, User_Answer__c = a.User_Answer__c, Is_Correct__c = a.Is_Correct__c,
+            Trap_Types__c = a.Trap_Types__c, Marked_For_Review__c = a.Marked_For_Review__c
+        );
+        s.Last_Activity__c = DateTime.now();
+        update s;
+    }
+
+    public static Integer markedCount(Id sessionId) {
+        return [SELECT COUNT() FROM Answer__c WHERE Study_Session__c = :sessionId AND Marked_For_Review__c = true];
+    }
+
+    /** The clock keeps running on the review screen, as on the real exam (it stops only when paused). */
+    public static void runClockForReview(Study_Session__c s) {
+        if (isTest(s) && s.Paused__c != true && s.Resumed_At__c == null && s.Completed_At__c == null) {
+            s.Resumed_At__c = DateTime.now();
+            update s;
+        }
     }
 
     // ------------------------------------------------ weak-area focus (Practice only)
@@ -2122,12 +2446,20 @@ public without sharing class CertStudyService {
 
     /** Weighted random order (Efraimidis-Spirakis): a weight-3 domain comes up about three times as often as weight 1. */
     private static void weightedShuffleRecords(List<Question__c> items, Map<String, Map<String, Decimal>> weights) {
+        weightedShuffleRecords(items, weights, null);
+    }
+
+    /** trap: a distractor type; questions whose wrong options include it get FOCUS_TRAP_BOOST times the weight. */
+    private static void weightedShuffleRecords(List<Question__c> items, Map<String, Map<String, Decimal>> weights, String trap) {
         List<WeightedItem> keyed = new List<WeightedItem>();
         for (Question__c q : items) {
             Decimal w = 1;
             String code = q.Cert__r == null ? null : q.Cert__r.Cert_Code__c;
             if (code != null && weights.containsKey(code) && q.Domain__c != null && weights.get(code).containsKey(q.Domain__c)) {
                 w = weights.get(code).get(q.Domain__c);
+            }
+            if (String.isNotBlank(trap) && distractorTypes(q.Generation_Meta_JSON__c).values().contains((Object) trap)) {
+                w = w * FOCUS_TRAP_BOOST;
             }
             WeightedItem wi = new WeightedItem();
             wi.q = q;
@@ -2178,6 +2510,15 @@ public without sharing class CertStudyService {
         return best;
     }
 
+    /** Focus_Trap__c when the caller queried it (older callers may not have); null otherwise. */
+    private static String focusTrapOf(Study_Session__c s) {
+        try {
+            return s.Focus_Trap__c;
+        } catch (SObjectException e) {
+            return null;
+        }
+    }
+
     /** One line for the session screen: the sections being emphasized. Null when focus is off. */
     public static String focusNote(Study_Session__c s) {
         if (s == null || s.Focus_Weak_Areas__c != true) return null;
@@ -2203,7 +2544,10 @@ public without sharing class CertStudyService {
             if (top.size() >= 3) break;
             top.add(n);
         }
-        return 'Focusing on your weaker sections: ' + String.join(top, ', ') + '.';
+        String trap = focusTrapOf(s);
+        String trapNote = String.isBlank(trap) ? ''
+            : ' Also serving more questions with the trap that catches you most: ' + trapLabel(trap).uncapitalize() + '.';
+        return 'Focusing on your weaker sections: ' + String.join(top, ', ') + '.' + trapNote;
     }
 
     private static Question__c lockAndClaim(Id sessionId, List<Question__c> candidates) {
@@ -2242,9 +2586,11 @@ public without sharing class CertStudyService {
         }
         Map<String, List<Question__c>> byDomain = new Map<String, List<Question__c>>();
         List<Question__c> others = new List<Question__c>();
+        Integer minD = TEST_MIN_DIFFICULTY;
         for (Question__c c : [
             SELECT Id, Domain__c FROM Question__c
             WHERE Study_Session__c = null AND Status__c = 'Ready' AND Cert__r.Cert_Code__c IN :codes
+                AND Difficulty__c >= :minD
             LIMIT 200
         ]) {
             if (c.Domain__c != null && quotas.containsKey(c.Domain__c)) {

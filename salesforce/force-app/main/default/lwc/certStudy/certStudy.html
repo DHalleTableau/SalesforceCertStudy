@@ -34,6 +34,9 @@
                     <template lwc:else>
                         <lightning-button label="Pause" onclick={pause} disabled={busy}></lightning-button>
                     </template>
+                    <template lwc:if={canOpenReview}>
+                        <lightning-button label="Review answers" onclick={openReview} disabled={busy}></lightning-button>
+                    </template>
                     <lightning-button label="End test" onclick={confirmEndTest} disabled={busy}></lightning-button>
                 </lightning-button-group>
             </template>
@@ -247,6 +250,22 @@
                         </button>
                     </template>
                 </div>
+                <template lwc:if={inPractice}>
+                    <div class="confidence-row slds-m-top_x-small">
+                        <span class="slds-text-color_weak slds-m-right_x-small">How sure are you?</span>
+                        <template for:each={confidenceButtons} for:item="b">
+                            <lightning-button key={b.value} label={b.label} variant={b.variant} data-value={b.value}
+                                onclick={pickConfidence} class="slds-m-right_xx-small"></lightning-button>
+                        </template>
+                        <span class="slds-text-color_weak slds-m-left_x-small slds-text-body_small">optional · keys 1–3</span>
+                    </div>
+                </template>
+                <template lwc:if={inTest}>
+                    <div class="slds-m-top_x-small">
+                        <lightning-input type="checkbox" label="Mark for review" checked={markForReview}
+                            onchange={toggleMarkForReview}></lightning-input>
+                    </div>
+                </template>
                 <div class="slds-grid slds-grid_vertical-align-center slds-m-top_small">
                     <lightning-button variant="brand" label={submitLabel} onclick={submit}
                         disabled={submitDisabled}></lightning-button>
@@ -278,6 +297,59 @@
                             </div>
                         </div>
                     </template>
+                </div>
+            </template>
+
+            <!-- test review screen -->
+            <template lwc:if={isReview}>
+                <p class="slds-text-heading_small slds-m-bottom_x-small">Review your answers</p>
+                <p class="slds-text-color_weak slds-m-bottom_small">{reviewIntro}</p>
+                <div class="review-list">
+                    <template for:each={review.items} for:item="r">
+                        <button key={r.key} type="button" class={r.rowClass} data-id={r.answerId} onclick={openReviewItem}>
+                            <span class="review-num">{r.label}</span>
+                            <span class="review-answer">{r.answerText}</span>
+                            <template lwc:if={r.marked}>
+                                <span class="slds-badge slds-theme_warning review-flag">Marked</span>
+                            </template>
+                            <span class="review-preview slds-text-color_weak">{r.preview}</span>
+                        </button>
+                    </template>
+                </div>
+                <div class="slds-m-top_medium">
+                    <lightning-button variant="brand" label="Finish test" onclick={finishFromReview} disabled={busy}
+                        class="slds-m-right_x-small"></lightning-button>
+                    <template lwc:if={reviewCanGoBack}>
+                        <lightning-button label="Back to the test" onclick={backToTest} disabled={busy}></lightning-button>
+                    </template>
+                </div>
+            </template>
+
+            <!-- one answered question opened from the review screen -->
+            <template lwc:if={isReviewQuestion}>
+                <div class="slds-text-title slds-m-bottom_x-small">Question {reviewItem.position} · {questionMeta}</div>
+                <div class="slds-m-bottom_medium">
+                    <template for:each={questionStemParts} for:item="p">
+                        <div key={p.key} class={p.cls}>{p.text}</div>
+                    </template>
+                </div>
+                <div role="group" aria-label="Answer options">
+                    <template for:each={questionOptions} for:item="o">
+                        <button key={o.key} class={o.cls} data-key={o.key} onclick={selectOption} type="button">
+                            <span class="option-key">{o.key}</span>
+                            <span class="option-text">{o.text}</span>
+                        </button>
+                    </template>
+                </div>
+                <div class="slds-m-top_x-small">
+                    <lightning-input type="checkbox" label="Mark for review" checked={markForReview}
+                        onchange={toggleMarkForReview}></lightning-input>
+                </div>
+                <div class="slds-m-top_small">
+                    <lightning-button variant="brand" label="Save and back to review" onclick={saveReviewItem}
+                        disabled={reviewSaveDisabled} class="slds-m-right_x-small"></lightning-button>
+                    <lightning-button label="Cancel" onclick={cancelReviewItem} disabled={busy}></lightning-button>
+                    <span class="slds-m-left_small slds-text-color_weak">{chooseText}</span>
                 </div>
             </template>
 
@@ -404,6 +476,30 @@
                         </div>
                     </template>
                 </template>
+                <template lwc:if={hasSummaryConfidence}>
+                    <p class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">How sure you were</p>
+                    <template for:each={summary.confidence} for:item="c">
+                        <div key={c.key} class="area slds-m-bottom_x-small">
+                            <div class="slds-grid slds-grid_align-spread">
+                                <span>{c.level}</span>
+                                <span class="slds-text-title_bold">{c.text}</span>
+                            </div>
+                            <div class="bar"><div class="bar-fill" style={c.barStyle}></div></div>
+                        </div>
+                    </template>
+                </template>
+                <template lwc:if={hasSummaryTraps}>
+                    <p class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Traps that caught you</p>
+                    <template for:each={summary.traps} for:item="t">
+                        <div key={t.key} class="area slds-m-bottom_x-small">
+                            <div class="slds-grid slds-grid_align-spread">
+                                <span>{t.label}</span>
+                                <span class="slds-text-title_bold slds-text-body_small">{t.countText}</span>
+                            </div>
+                            <div class="bar"><div class="bar-fill bar-fill_trap" style={t.barStyle}></div></div>
+                        </div>
+                    </template>
+                </template>
                 <template lwc:if={hasMissed}>
                     <p class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Questions to review</p>
                     <template for:each={summary.missed} for:item="m">
@@ -412,8 +508,14 @@
                             <template lwc:if={m.exhibit}>
                                 <pre class="exhibit slds-m-top_x-small">{m.exhibit}</pre>
                             </template>
+                            <template lwc:if={m.sureWrong}>
+                                <span class="slds-badge slds-theme_error slds-m-top_x-small">You were sure</span>
+                            </template>
                             <p class="slds-m-top_x-small"><strong>Correct:</strong> {m.correctAnswer}</p>
                             <p><strong>You chose:</strong> {m.yourAnswer}</p>
+                            <template lwc:if={m.trapText}>
+                                <p class="slds-text-color_weak"><strong>Trap:</strong> {m.trapText}</p>
+                            </template>
                             <template for:each={m.feedbackBlocks} for:item="b">
                                 <p key={b.key} class="explanation slds-m-top_x-small">{b.text}</p>
                             </template>
@@ -489,8 +591,14 @@
                             <template lwc:if={m.exhibit}>
                                 <pre class="exhibit slds-m-top_x-small">{m.exhibit}</pre>
                             </template>
+                            <template lwc:if={m.sureWrong}>
+                                <span class="slds-badge slds-theme_error slds-m-top_x-small">You were sure</span>
+                            </template>
                             <p class="slds-m-top_x-small"><strong>Correct:</strong> {m.correctAnswer}</p>
                             <p><strong>You chose:</strong> {m.yourAnswer}</p>
+                            <template lwc:if={m.trapText}>
+                                <p class="slds-text-color_weak"><strong>Trap:</strong> {m.trapText}</p>
+                            </template>
                             <template for:each={m.feedbackBlocks} for:item="b">
                                 <p key={b.key} class="explanation slds-m-top_x-small">{b.text}</p>
                             </template>
@@ -741,7 +849,7 @@
                                                     onclick={editExamScores}></lightning-button>
                                             </template>
                                             <template lwc:if={x.canCompare}>
-                                                <lightning-button variant="base" label="Compare attempts" data-code={x.certCode}
+                                                <lightning-button variant="base" label="Exam vs practice" data-code={x.certCode}
                                                     onclick={showTrend} class="slds-m-left_small"></lightning-button>
                                             </template>
                                             <lightning-button variant="base" label="Delete" data-id={x.id}
@@ -761,7 +869,7 @@
                     </template>
                     <template lwc:if={trend}>
                         <div class="slds-box slds-box_x-small slds-m-bottom_small">
-                            <p class="slds-text-heading_small slds-m-bottom_x-small">{trend.certName}: section scores by attempt</p>
+                            <p class="slds-text-heading_small slds-m-bottom_x-small">{trend.certName}: real exam vs practice by section</p>
                             <p class="slds-text-color_weak slds-text-body_small slds-m-bottom_x-small">{trendPassNote}</p>
                             <div class="slds-scrollable_x">
                                 <table class="slds-table slds-table_bordered slds-table_cell-buffer">
@@ -772,6 +880,9 @@
                                                 <th scope="col" key={a.id}>{a.label}</th>
                                             </template>
                                             <th scope="col">Latest change</th>
+                                            <th scope="col">{trend.practiceSinceLabel}</th>
+                                            <th scope="col">Practice (all time)</th>
+                                            <th scope="col">Gap</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -782,11 +893,15 @@
                                                     <td key={c.key} class={c.cls}>{c.text}</td>
                                                 </template>
                                                 <td class={s.changeCls}>{s.changeText}</td>
+                                                <td>{s.practiceSinceText}</td>
+                                                <td>{s.practiceAllText}</td>
+                                                <td class={s.gapCls}>{s.gapText}</td>
                                             </tr>
                                         </template>
                                     </tbody>
                                 </table>
                             </div>
+                            <p class="slds-text-color_weak slds-text-body_small slds-m-top_x-small">{trend.gapNote}</p>
                             <lightning-button variant="base" label="Close" onclick={closeTrend}
                                 class="slds-m-top_x-small"></lightning-button>
                         </div>
@@ -883,6 +998,58 @@
                             </div>
                             <div class="bar"><div class="bar-fill" style={a.barStyle}></div></div>
                         </div>
+                    </template>
+                </template>
+
+                <template lwc:if={hasHistoryConfidence}>
+                    <p class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Confidence check (practice)</p>
+                    <template for:each={history.confidence} for:item="c">
+                        <div key={c.key} class="area slds-m-bottom_x-small">
+                            <div class="slds-grid slds-grid_align-spread">
+                                <span>{c.level}</span>
+                                <span class="slds-text-title_bold">{c.text}</span>
+                            </div>
+                            <div class="bar"><div class="bar-fill" style={c.barStyle}></div></div>
+                        </div>
+                    </template>
+                    <template lwc:if={confidenceWarning}>
+                        <p class="slds-text-color_error slds-m-bottom_x-small">{confidenceWarning}</p>
+                    </template>
+                </template>
+
+                <template lwc:if={hasHistoryTraps}>
+                    <p class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Traps that catch you</p>
+                    <p class="slds-text-color_weak slds-text-body_small slds-m-bottom_x-small">{historyTrapIntro}</p>
+                    <template for:each={history.traps} for:item="t">
+                        <div key={t.key} class="area slds-m-bottom_x-small">
+                            <div class="slds-grid slds-grid_align-spread">
+                                <span>{t.label}</span>
+                                <span class="slds-text-title_bold slds-text-body_small">{t.countText}</span>
+                            </div>
+                            <div class="bar"><div class="bar-fill bar-fill_trap" style={t.barStyle}></div></div>
+                        </div>
+                    </template>
+                    <p class="slds-text-color_weak slds-text-body_small">Turn on "Focus on my weaker sections" in Practice to get more questions with your top trap.</p>
+                </template>
+
+                <template lwc:if={hasSureWrong}>
+                    <p class="slds-text-title_caps slds-m-top_medium slds-m-bottom_x-small">Sure, but wrong (latest)</p>
+                    <template for:each={history.sureWrong} for:item="m">
+                        <details key={m.key} class="missed slds-m-bottom_x-small">
+                            <summary>{m.stemTitle}</summary>
+                            <template lwc:if={m.exhibit}>
+                                <pre class="exhibit slds-m-top_x-small">{m.exhibit}</pre>
+                            </template>
+                            <p class="slds-text-color_weak slds-m-top_x-small">{m.certName}</p>
+                            <p><strong>Correct:</strong> {m.correctAnswer}</p>
+                            <p><strong>You chose:</strong> {m.yourAnswer}</p>
+                            <template lwc:if={m.trapText}>
+                                <p class="slds-text-color_weak"><strong>Trap:</strong> {m.trapText}</p>
+                            </template>
+                            <template for:each={m.feedbackBlocks} for:item="b">
+                                <p key={b.key} class="explanation slds-m-top_x-small">{b.text}</p>
+                            </template>
+                        </details>
                     </template>
                 </template>
 

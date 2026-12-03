@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Trap_Types__c</fullName>
+    <description>Wrong answers only (v0.16.0+): distractor type(s) of the wrong option(s) chosen, from the question's Generation_Meta_JSON__c, semicolon separated (e.g. expert;heavier-tool). Blank for correct answers and older questions.</description>
+    <externalId>false</externalId>
+    <label>Trap Types</label>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

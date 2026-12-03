@@ -6,7 +6,7 @@
 // Reversible: the previous status is saved in Generation_Meta_JSON__c. Set UNDO = true (with APPLY = true)
 // to put them back. Runs up to 9000 rows per call; rerun until it reports 0.
 // Run from salesforce/:  sf apex run --file scripts/apex/retire_pre_realism.apex --target-org certstudy
-Boolean APPLY = true; // set back to false after the v0.16.0 run
+Boolean APPLY = false;
 Boolean UNDO = false;
 
 List<String> styles = CertStudyGenerator.REALISM_STYLES;

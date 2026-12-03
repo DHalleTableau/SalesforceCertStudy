@@ -28,6 +28,9 @@ import submitTestAnswer from '@salesforce/apex/CertStudyController.submitTestAns
 import pauseTest from '@salesforce/apex/CertStudyController.pauseTest';
 import resumeTest from '@salesforce/apex/CertStudyController.resumeTest';
 import finishTest from '@salesforce/apex/CertStudyController.finishTest';
+import getTestReview from '@salesforce/apex/CertStudyController.getTestReview';
+import getReviewQuestion from '@salesforce/apex/CertStudyController.getReviewQuestion';
+import saveReviewAnswer from '@salesforce/apex/CertStudyController.saveReviewAnswer';
 import getHistory from '@salesforce/apex/CertStudyController.getHistory';
 import getSessionDetail from '@salesforce/apex/CertStudyController.getSessionDetail';
 import getEarnedCerts from '@salesforce/apex/CertStudyController.getEarnedCerts';
@@ -81,6 +84,10 @@ export default class CertStudy extends LightningElement {
     session;
     question;
     @track selectedKeys = [];
+    confidence = ''; // practice: Sure | Unsure | Guess ('' = not given)
+    markForReview = false; // test: flag the current question for the review screen
+    review; // test review screen data (SessionView with reviewMode)
+    reviewItem; // the answered test question opened from the review screen
     grade;
     summary;
     pollCount = 0;
@@ -167,7 +174,10 @@ export default class CertStudy extends LightningElement {
     }
     get showHistoryButton() { return ['select', 'summary', 'testResult', 'recs'].includes(this.view) && !this.busy; }
     get showRecsButton() { return ['select', 'summary', 'testResult', 'history'].includes(this.view) && !this.busy; }
-    get inSession() { return ['question', 'feedback', 'waiting', 'paused'].includes(this.view); }
+    get inSession() { return ['question', 'feedback', 'waiting', 'paused', 'review', 'reviewQuestion'].includes(this.view); }
+    get isReview() { return this.view === 'review'; }
+    get isReviewQuestion() { return this.view === 'reviewQuestion'; }
+    get canOpenReview() { return this.inTest && !['paused', 'review', 'reviewQuestion'].includes(this.view); }
     get inTest() { return this.inSession && this.session && this.session.isTest; }
     get inPractice() { return this.inSession && !(this.session && this.session.isTest); }
     get pollGaveUp() { return this.view === 'waiting' && this.pollCount >= MAX_POLLS; }
@@ -655,6 +665,7 @@ export default class CertStudy extends LightningElement {
         return this.trend.sections.map((s) => ({
             ...s,
             cells: s.cells.map((c) => ({ ...c, cls: c.belowPass ? 'slds-text-color_error' : '' })),
+            gapCls: s.bigGap ? 'slds-text-color_error slds-text-title_bold' : '',
             changeCls: s.direction === 'up' ? 'slds-text-color_success' : s.direction === 'down' ? 'slds-text-color_error' : ''
         }));
     }
@@ -688,7 +699,7 @@ export default class CertStudy extends LightningElement {
                 ...x,
                 summary: parts.join(' · '),
                 scoresLabel: x.hasScores ? 'View or update scores' : 'Add scores',
-                canCompare: (scoredPerCert[x.certCode] || 0) >= 2,
+                canCompare: (scoredPerCert[x.certCode] || 0) >= 1,
                 confirming: x.id === this.confirmDeleteId,
                 notConfirming: x.id !== this.confirmDeleteId
             };
@@ -990,6 +1001,11 @@ export default class CertStudy extends LightningElement {
         this.grade = undefined;
         this.resetReport();
         this.syncClock(v);
+        if (v.isTest && v.reviewMode) {
+            this.stopPolling();
+            this.showReviewList(v);
+            return;
+        }
         if (v.isTest && v.isPaused) {
             this.stopPolling();
             this.question = undefined;
@@ -1000,6 +1016,8 @@ export default class CertStudy extends LightningElement {
             this.stopPolling();
             this.question = v.question;
             this.selectedKeys = [];
+            this.confidence = '';
+            this.markForReview = false;
             this.view = 'question';
         } else {
             this.question = undefined;
@@ -1012,8 +1030,12 @@ export default class CertStudy extends LightningElement {
     get scoreText() {
         if (!this.session) return '';
         if (this.session.isTest) {
+            if (this.view === 'review' || this.view === 'reviewQuestion') {
+                return `Test · ${this.session.answered} of ${this.session.questionTarget} answered · review`;
+            }
             const n = this.question ? this.question.questionNumber : this.session.answered + 1;
-            return `Test · question ${Math.min(n, this.session.questionTarget)} of ${this.session.questionTarget}`;
+            const marked = this.session.markedCount ? ` · ${this.session.markedCount} marked` : '';
+            return `Test · question ${Math.min(n, this.session.questionTarget)} of ${this.session.questionTarget}${marked}`;
         }
         const { answered, correct } = this.session;
         if (!answered) return 'No answers yet';
@@ -1082,6 +1104,8 @@ export default class CertStudy extends LightningElement {
                 key: 'm' + i,
                 stemTitle: parts.filter((p) => !p.isCode).map((p) => p.text).join(' '),
                 exhibit: code ? code.text : '',
+                sureWrong: m.confidence === 'Sure',
+                confidenceText: m.confidence ? `You said: ${m.confidence}` : '',
                 feedbackBlocks: this.splitBlocks(m.feedback)
             };
         });
@@ -1126,7 +1150,7 @@ export default class CertStudy extends LightningElement {
         this.busy = true;
         this.error = undefined;
         try {
-            const g = await submitAnswer({ letters: this.selectedKeys });
+            const g = await submitAnswer({ letters: this.selectedKeys, confidence: this.confidence || null });
             if (g.status === 'ok') {
                 this.grade = g;
                 this.session = { ...this.session, answered: g.answered, correct: g.correct };
@@ -1150,7 +1174,7 @@ export default class CertStudy extends LightningElement {
         this.busy = true;
         this.error = undefined;
         try {
-            const v = await submitTestAnswer({ letters: this.selectedKeys });
+            const v = await submitTestAnswer({ letters: this.selectedKeys, markForReview: this.markForReview });
             if (v.error) this.error = v.error;
             if (v.testResult || v.hasActiveSession) {
                 this.applySession(v);
@@ -1162,6 +1186,138 @@ export default class CertStudy extends LightningElement {
         } finally {
             this.busy = false;
         }
+    }
+
+    // ------------------------------------------------- confidence (practice)
+
+    get confidenceButtons() {
+        return [
+            { value: 'Sure', label: 'Sure', hint: '1' },
+            { value: 'Unsure', label: 'Unsure', hint: '2' },
+            { value: 'Guess', label: 'Guess', hint: '3' }
+        ].map((b) => ({ ...b, variant: this.confidence === b.value ? 'brand' : 'neutral' }));
+    }
+
+    pickConfidence(event) {
+        const v = event.currentTarget.dataset.value;
+        this.confidence = this.confidence === v ? '' : v;
+    }
+
+    // ------------------------------------------------- test review screen
+
+    toggleMarkForReview(event) { this.markForReview = event.target.checked; }
+
+    showReviewList(v) {
+        this.session = v;
+        this.question = undefined;
+        this.reviewItem = undefined;
+        this.review = {
+            ...v,
+            items: (v.review || []).map((r) => ({
+                ...r,
+                key: r.answerId,
+                label: `Question ${r.position}`,
+                answerText: r.answer ? `Answer ${r.answer}` : 'No answer',
+                rowClass: 'review-row' + (r.marked ? ' review-row_marked' : '')
+            }))
+        };
+        this.view = 'review';
+    }
+
+    get reviewIntro() {
+        const v = this.review;
+        if (!v) return '';
+        const marked = v.markedCount ? ` ${v.markedCount} marked for review.` : '';
+        return v.allAnswered
+            ? `You have answered all ${v.questionTarget} questions.${marked} Open any question to check or change your answer, then finish the test. The clock is still running.`
+            : `${v.answered} of ${v.questionTarget} answered so far.${marked} Open a question to change it, or go back to the test.`;
+    }
+
+    get reviewCanGoBack() { return this.review && !this.review.allAnswered; }
+
+    async openReview() {
+        this.busy = true;
+        this.error = undefined;
+        try {
+            const v = await getTestReview();
+            if (v.testResult) this.showTestResult(v.testResult);
+            else if (v.hasActiveSession) {
+                this.syncClock(v);
+                this.showReviewList(v);
+            } else await this.showSelect();
+        } catch (e) {
+            this.fail(e);
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    async openReviewItem(event) {
+        const answerId = event.currentTarget.dataset.id;
+        this.busy = true;
+        this.error = undefined;
+        try {
+            const r = await getReviewQuestion({ answerId });
+            this.reviewItem = r;
+            this.question = r.question;
+            this.selectedKeys = [...(r.chosen || [])];
+            this.markForReview = !!r.marked;
+            this.syncClock({ isTest: true, clockRunning: r.clockRunning, elapsedSeconds: r.elapsedSeconds });
+            this.view = 'reviewQuestion';
+        } catch (e) {
+            this.fail(e);
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    get reviewSaveDisabled() {
+        return this.busy || !this.question || this.selectedKeys.length !== this.question.chooseCount;
+    }
+
+    async saveReviewItem() {
+        if (this.reviewSaveDisabled) return;
+        this.busy = true;
+        this.error = undefined;
+        try {
+            const v = await saveReviewAnswer({
+                answerId: this.reviewItem.answerId,
+                letters: this.selectedKeys,
+                marked: this.markForReview
+            });
+            if (v.testResult) this.showTestResult(v.testResult);
+            else if (v.hasActiveSession) {
+                this.syncClock(v);
+                this.showReviewList(v);
+            } else await this.showSelect();
+        } catch (e) {
+            this.fail(e);
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    cancelReviewItem() {
+        if (this.review) this.showReviewList(this.review);
+    }
+
+    async backToTest() { await this.next(); }
+
+    async finishFromReview() {
+        const v = this.review;
+        const unanswered = v ? v.questionTarget - v.answered : 0;
+        const parts = [];
+        if (unanswered > 0) parts.push(`${unanswered} unanswered question(s) will count as incorrect.`);
+        if (v && v.markedCount) parts.push(`${v.markedCount} question(s) are still marked for review.`);
+        if (parts.length) {
+            const ok = await LightningConfirm.open({
+                message: `Finish the test now? ${parts.join(' ')}`,
+                label: 'Finish test',
+                theme: 'warning'
+            });
+            if (!ok) return;
+        }
+        await this.endTest();
     }
 
     // ---------------------------------------------------------- test mode
@@ -1466,6 +1622,8 @@ export default class CertStudy extends LightningElement {
             const s = await getSummary({ endSession: end });
             this.summary = {
                 ...s,
+                traps: this.mapTraps(s.traps),
+                confidence: this.mapConfidence(s.confidence),
                 missed: this.mapMissed(s.missed),
                 areas: (s.areas || []).map((a, i) => ({ ...a, key: 'a' + i, barStyle: `width:${a.pct}%` })),
                 studyLinks: this.mapLinks(s.studyLinks)
@@ -1484,6 +1642,35 @@ export default class CertStudy extends LightningElement {
     }
 
     get hasMissed() { return this.summary && this.summary.missed && this.summary.missed.length > 0; }
+    get hasSummaryTraps() { return this.summary && this.summary.traps && this.summary.traps.length > 0; }
+    get hasSummaryConfidence() { return this.summary && this.summary.confidence && this.summary.confidence.length > 0; }
+
+    mapTraps(list) {
+        return (list || []).slice(0, 5).map((t, i) => ({
+            ...t,
+            key: 't' + i,
+            countText: `${t.count} time${t.count === 1 ? '' : 's'} (${t.pct}% of these misses)`,
+            barStyle: `width:${t.pct}%`
+        }));
+    }
+
+    mapConfidence(list) {
+        return (list || []).map((c) => ({
+            ...c,
+            key: c.level,
+            text: `${c.pct}% right (${c.correct}/${c.answered})`,
+            barStyle: `width:${c.pct}%`
+        }));
+    }
+
+    get confidenceWarning() {
+        const rows = (this.history && this.history.confidence) || [];
+        const sure = rows.find((c) => c.level === 'Sure');
+        if (!sure || sure.answered < 10) return '';
+        return sure.pct < 85
+            ? `When you are sure, you are right ${sure.pct}% of the time. On the real exam that is where the points go: slow down on questions that feel obvious.`
+            : '';
+    }
     get hasAreas() { return this.summary && this.summary.areas && this.summary.areas.length > 0; }
     get canContinue() { return this.summary && this.summary.sessionActive; }
 
@@ -1564,6 +1751,9 @@ export default class CertStudy extends LightningElement {
             const fmt = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
             this.history = {
                 ...h,
+                traps: this.mapTraps(h.traps),
+                confidence: this.mapConfidence(h.confidence),
+                sureWrong: this.mapMissed(h.sureWrong),
                 weakAreas: (h.weakAreas || []).map((a, i) => ({ ...a, key: 'w' + i, barStyle: `width:${a.pct}%` })),
                 suggestedLinks: this.mapLinks(h.suggestedLinks, fmt),
                 sessions: (h.sessions || []).map((x) => {
@@ -1629,6 +1819,13 @@ export default class CertStudy extends LightningElement {
     }
 
     get hasWeakAreas() { return this.history && this.history.weakAreas.length > 0; }
+    get hasHistoryTraps() { return this.history && this.history.traps.length > 0; }
+    get hasHistoryConfidence() { return this.history && this.history.confidence.length > 0; }
+    get hasSureWrong() { return this.history && this.history.sureWrong.length > 0; }
+    get historyTrapIntro() {
+        const n = this.history ? this.history.typedMisses : 0;
+        return `Across ${n} misses on newer questions, the wrong answers you picked were most often:`;
+    }
     get hasHistorySessions() { return this.history && this.history.sessions.length > 0; }
 
     async openPastSession(event) {
@@ -1647,6 +1844,8 @@ export default class CertStudy extends LightningElement {
                 this.summary = {
                     ...s,
                     sessionActive: false,
+                    traps: this.mapTraps(s.traps),
+                    confidence: this.mapConfidence(s.confidence),
                     missed: this.mapMissed(s.missed),
                     areas: (s.areas || []).map((a, i) => ({ ...a, key: 'a' + i, barStyle: `width:${a.pct}%` })),
                 studyLinks: this.mapLinks(s.studyLinks)
@@ -1842,13 +2041,18 @@ export default class CertStudy extends LightningElement {
         if (this.reportOpen) return; // typing a report: no answer shortcuts
         const tag = (event.target && event.target.tagName) || '';
         if (['INPUT', 'TEXTAREA'].includes(tag) || event.metaKey || event.ctrlKey || event.altKey) return;
-        if (this.view === 'question') {
+        if (this.view === 'question' || this.view === 'reviewQuestion') {
             const k = (event.key || '').toUpperCase();
+            const levels = { 1: 'Sure', 2: 'Unsure', 3: 'Guess' };
             if (/^[A-E]$/.test(k)) {
                 this.toggleKey(k);
                 event.preventDefault();
+            } else if (this.view === 'question' && this.inPractice && levels[event.key]) {
+                this.confidence = this.confidence === levels[event.key] ? '' : levels[event.key];
+                event.preventDefault();
             } else if (event.key === 'Enter') {
-                this.submit();
+                if (this.view === 'question') this.submit();
+                else this.saveReviewItem();
                 event.preventDefault();
             }
         } else if (this.view === 'feedback' && (event.key === 'Enter' || event.key === 'n' || event.key === 'N')) {

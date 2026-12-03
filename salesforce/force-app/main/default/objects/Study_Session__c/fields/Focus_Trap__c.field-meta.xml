@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Focus_Trap__c</fullName>
+    <description>Practice with weak-area focus (v0.16.0+): the distractor type that has caught this learner most often (snapshot at start). Questions whose wrong options include it are served more often.</description>
+    <externalId>false</externalId>
+    <label>Focus Trap</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

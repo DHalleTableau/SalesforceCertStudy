@@ -326,3 +326,56 @@
     resize: vertical;
     font-family: inherit;
 }
+
+/* v0.16.0: confidence, test review */
+.confidence-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.review-list {
+    border-top: 1px solid #e5e5e5;
+}
+
+.review-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: none;
+    border-bottom: 1px solid #e5e5e5;
+    padding: 0.5rem 0.25rem;
+    cursor: pointer;
+}
+
+.review-row:hover {
+    background: #f3f9ff;
+}
+
+.review-row_marked {
+    border-left: 4px solid #dd7a01;
+    padding-left: 0.5rem;
+}
+
+.review-num {
+    font-weight: 700;
+    min-width: 6rem;
+}
+
+.review-answer {
+    min-width: 5.5rem;
+}
+
+.review-preview {
+    flex: 1 1 16rem;
+    font-size: 0.8125rem;
+}
+
+.bar-fill_trap {
+    background: #dd7a01;
+}
